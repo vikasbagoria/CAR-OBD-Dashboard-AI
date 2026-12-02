@@ -95,7 +95,7 @@ def save(summary, series, started, ended):
     DIR = tdir()
     tid = time.strftime("%Y%m%d-%H%M%S", time.localtime(started))
     doc = {"id": tid, "started": started, "ended": ended, "summary": summary, "series": series, "highlights": highlights(series)}
-    with open(os.path.join(DIR, tid + ".json"), "w") as f:
+    with open(os.path.join(DIR, tid + ".json"), "w", encoding="utf-8") as f:
         json.dump(doc, f)
     return tid
 
@@ -104,7 +104,7 @@ def index():
     out = []
     for p in sorted(glob.glob(os.path.join(tdir(), "*.json")), reverse=True):
         try:
-            with open(p) as f:
+            with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             out.append({"id": d["id"], "started": d["started"], "ended": d["ended"], "summary": d["summary"],
                         "highlights": {k: v for k, v in d.get("highlights", {}).items() if k in ("top_speed", "max_rpm", "hardest_accel", "stops")}})
@@ -115,7 +115,7 @@ def index():
 
 def load(tid):
     p = os.path.join(tdir(), os.path.basename(tid) + ".json")
-    with open(p) as f:
+    with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -123,7 +123,7 @@ def backfill(start, end, summary=None):
     """Rebuild a trip's 1-second series from the dashboard's CSV logs."""
     rows = []
     for p in glob.glob(os.path.join(HERE, "logs", "drive-*.csv")):
-        with open(p) as f:
+        with open(p, encoding="utf-8") as f:
             r = csv.reader(f)
             next(r, None)
             for ts, name, val, unit in r:
@@ -152,6 +152,6 @@ if __name__ == "__main__":
         s, e = float(sys.argv[2]), float(sys.argv[3])
         summary = None
         if len(sys.argv) > 4:
-            with open(sys.argv[4]) as f:
+            with open(sys.argv[4], encoding="utf-8") as f:
                 summary = json.load(f)
         print("saved", backfill(s, e, summary))

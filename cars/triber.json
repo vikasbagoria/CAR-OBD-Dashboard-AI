@@ -1,0 +1,24 @@
+{
+ "id": "triber",
+ "make": "Renault",
+ "short": "Triber",
+ "logo": "renault",
+ "name": "Renault Triber",
+ "variant": "RXZ Dual Tone · 1.0 Petrol + CNG (retrofit)",
+ "year": 2023,
+ "engine": "Energy 1.0 (B4D) · 999 cc · 3 cylinders · 72 PS · CNG retrofit",
+ "battery": "Not recorded",
+ "fuel_tank": "40 litres petrol + CNG cylinder (retrofit)",
+ "displacement_l": 0.999,
+ "volumetric_efficiency": 0.78,
+ "fuel": {
+  "name": "CNG",
+  "unit": "kg",
+  "air_fuel_ratio": 17.2,
+  "grams_per_unit": 1000
+ },
+ "fuel_price": 94.0,
+ "currency": "₹",
+ "match": {},
+ "source": "Owner (2023 RXZ, CNG retrofit, about 50,000 km in December 2026) and the Renault spec sheet. Fuel settings assume the car runs on CNG; fuel_price is per kg."
+}

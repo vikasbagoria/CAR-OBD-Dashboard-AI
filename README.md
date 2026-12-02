@@ -2,13 +2,13 @@
 
 # CAR OBD Dashboard AI
 
-**Plug a ₹500 ELM327 Bluetooth scanner into your car, and see everything its computers know: live, in plain English, on your Mac.**
+**Plug a ₹500 ELM327 Bluetooth scanner into your car, and see everything its computers know: live, in plain English, on your Mac or Windows PC.**
 
 Live gauges · health check · per-cylinder misfires · mileage and trip cost · past-trip replays ·
 and a reverse-engineering lab that cracks the manufacturer's **hidden** engine data.
 Works with any AI assistant: Claude, ChatGPT, Cursor, Antigravity, Gemini.
 
-**macOS (Apple Silicon)** · **Python 3.11+** · **any ELM327 Bluetooth adapter** · **read-only, never writes to the car**
+**macOS (Apple Silicon)** · **Windows 10/11** · **Python 3.11+** · **any ELM327 Bluetooth adapter** · **read-only, never writes to the car**
 
 **[Website](https://navyansh1.github.io/CAR-OBD-Dashboard-AI/)** · **[navygeeks.in](https://www.navygeeks.in)** · **[YouTube](https://www.youtube.com/@navygeeks)**
 
@@ -45,7 +45,7 @@ It was built and tested on two real cars: a **2015 Hyundai Creta 1.6 petrol** an
 | **Hidden data lab** | Correlates the manufacturer's undocumented data blocks against known values to identify fields and their formulas, plus a **switch finder** that shows which bit flips when you press the brake |
 | **Under the hood** | Every raw number, full module replies, decoding math, the live conversation with the car, a passive CAN monitor |
 | **Two cars, one dashboard** | Car profiles with auto-detection (Hyundai Creta, Suzuki Swift), separate trips and data per car |
-| **Self-healing Bluetooth** | A tiny macOS bridge app that survives the macOS Bluetooth serial bug and repairs dropped links in 3–7 seconds |
+| **Self-healing Bluetooth** | A tiny bridge (an app on macOS, a background process on Windows) that keeps the adapter link open and repairs dropped links in seconds. On macOS it also survives the Bluetooth serial bug |
 
 ## Screenshots
 
@@ -59,7 +59,7 @@ It was built and tested on two real cars: a **2015 Hyundai Creta 1.6 petrol** an
 | **Second car: Suzuki Swift** | **Light theme** |
 | ![Swift profile with its own emblem and readings](docs/screenshots/swift-live.png) | ![Light theme health check](docs/screenshots/light-health.png) |
 
-## Quick start
+## Quick start (macOS)
 
 Requirements: a Mac (Apple Silicon tested), Python 3.11+, Xcode command line tools
 (`xcode-select --install`), and any ELM327 Bluetooth adapter.
@@ -83,12 +83,49 @@ cd CAR-OBD-Dashboard-AI
 3. Run `./start.sh`. On first run, macOS asks whether **OBD Bridge** may use Bluetooth: click **Allow**.
 4. The dashboard opens at <http://127.0.0.1:8327>.
 
+## Quick start (Windows)
+
+Requirements: Windows 10 or 11, Python 3.11+ (`winget install Python.Python.3.13`), and any ELM327
+**classic Bluetooth** adapter. No compiler is needed. Run these in PowerShell or Command Prompt:
+
+```bat
+git clone https://github.com/navyansh1/CAR-OBD-Dashboard-AI.git
+cd CAR-OBD-Dashboard-AI
+.\setup.bat
+```
+
+**Try it without a car.** This replays real recorded drives:
+
+```bat
+.\start.bat --replay
+```
+
+**Use it with your car:**
+
+1. Plug the adapter into the OBD port and turn the ignition on.
+2. Pair it in **Settings › Bluetooth & devices › Add device** (it usually appears as `OBDII`; the PIN is `1234` or `0000`).
+3. Run `.\start.bat`. It starts the Bluetooth bridge in the background and opens the dashboard at <http://127.0.0.1:8327>.
+4. Press `Ctrl+C` to stop the dashboard. `.\stop.bat` stops the dashboard and the bridge.
+
+If the dashboard stays on "Connecting to adapter…", it shows the reason under the status, and `logs\bridge.log` has the details.
+The bridge looks for a paired device named `OBDII`, or one whose name starts with `OBD`, `ELM` or `V-LINK`.
+For an adapter with another name, list what Windows sees and tell the bridge which one to use:
+
+```bat
+.venv\Scripts\python.exe bt_bridge_win.py --list
+set OBD_BT_NAME=MyAdapterName
+.\start.bat
+```
+
+(In PowerShell that is `$env:OBD_BT_NAME = "MyAdapterName"`.) `OBD_COM_PORT=COM5` picks a serial port outright,
+and `.\start.bat --port COM5` skips the bridge and reads the port directly.
+
 ## How it works
 
 ```mermaid
 flowchart LR
     car["Car's computers<br/>(CAN bus)"] -- OBD-II --> elm["ELM327<br/>Bluetooth adapter"]
-    elm -- "Bluetooth RFCOMM" --> bridge["OBD Bridge.app<br/>bt_bridge.py<br/>self-healing link"]
+    elm -- "Bluetooth RFCOMM" --> bridge["Bluetooth bridge<br/>bt_bridge.py (macOS) · bt_bridge_win.py (Windows)<br/>self-healing link"]
     bridge -- "tcp://127.0.0.1:35000" --> server["obd_dashboard.py<br/>python-obd · scanner · decoder · trips"]
     server -- "HTTP + live stream" --> ui["dashboard.html<br/>127.0.0.1:8327"]
 ```
@@ -104,6 +141,14 @@ IOBluetooth framework, keeps that channel open permanently, and serves it on a l
 adapter goes silent, the bridge drops the Bluetooth link itself and reconnects. It has to be a
 (locally built, ad-hoc signed) app because macOS only lets apps that declare Bluetooth use touch
 Bluetooth. A bare Python process gets killed.
+
+### The bridge on Windows
+
+Windows has no such bug and needs no app bundle, so `bt_bridge_win.py` is a plain background Python
+process. It opens the "Standard Serial over Bluetooth link" COM port that Windows creates when you pair
+the adapter (or a direct Bluetooth socket if there is none), keeps it open, serves it on the same local
+TCP port, and re-opens the link when the adapter drops or goes silent. The dashboard cannot tell the two
+bridges apart.
 
 ### Getting more than standard OBD
 
@@ -137,7 +182,7 @@ Bluetooth. A bare Python process gets killed.
 Nothing here is tied to one AI. Use it with **Claude, ChatGPT, Cursor, Antigravity, Gemini, Copilot**,
 or whatever you prefer:
 
-- **Ask about your car.** While the dashboard runs, everything it knows is plain JSON on your Mac:
+- **Ask about your car.** While the dashboard runs, everything it knows is plain JSON on your computer:
   `http://127.0.0.1:8327/api/state` (live values, health, computers, decoded fields) and
   `http://127.0.0.1:8327/api/trips` (saved trips). Point your assistant or agent at those URLs, or paste
   the JSON, and ask things like *"Is anything wrong with my engine?"* or *"Why was my last trip's mileage low?"*
@@ -161,14 +206,28 @@ Car profiles live in `cars/*.json`:
 
 `match` lets the dashboard recognise the car by VIN or ECU calibration number and switch profiles
 automatically. Manufacturer definitions are in `hyundai_pids.json` and `suzuki_pids.json`; other
-makes work fine with standard OBD.
+makes work fine with standard OBD, and for them only the engine computer is asked for identity data.
+
+**CNG cars.** Fuel use is worked out as petrol unless the profile says otherwise. A CNG car adds a
+`fuel` block, and mileage is then shown in km/kg with `fuel_price` per kg (see `cars/triber.json`):
+
+```json
+"fuel": {"name": "CNG", "unit": "kg", "air_fuel_ratio": 17.2, "grams_per_unit": 1000},
+"volumetric_efficiency": 0.78, "fuel_price": 80.0
+```
+
+The car's computer cannot tell which fuel a retrofit kit is feeding, so everything is counted as the
+profile's fuel. Use the fill-up calibration on the Mileage page to correct the estimate.
 
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `obd_dashboard.py` | Reader, diagnostics, module scan, decoder, trips, switch finder, parked mode, replay, HTTP API |
-| `bt_bridge.py`, `bridge/` | Bluetooth bridge and the source of `OBD Bridge.app` (built by `setup.sh`) |
+| `bt_bridge.py`, `bridge/` | macOS Bluetooth bridge and the source of `OBD Bridge.app` (built by `setup.sh`) |
+| `bt_bridge_win.py` | Windows Bluetooth bridge |
+| `setup.sh`, `start.sh`, `stop.sh` | macOS scripts |
+| `setup.bat`, `start.bat`, `stop.bat` (+ `.ps1`) | Windows scripts |
 | `hyundai.py` | Read-only manufacturer scanner (Hyundai and Suzuki) |
 | `re_learn.py`, `re_offline.py` | Hidden-data correlation decoder |
 | `trips.py` | Trip history, highlights, rebuilding trips from logs |

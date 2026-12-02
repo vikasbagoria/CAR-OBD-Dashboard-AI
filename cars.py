@@ -11,13 +11,18 @@ def ids():
 
 
 def load(cid):
-    with open(os.path.join(CARS, cid + ".json")) as f:
+    with open(os.path.join(CARS, cid + ".json"), encoding="utf-8") as f:
         return json.load(f)
+
+
+def active_file():
+    # replay keeps its own choice inside its working copy, so trying the samples never changes your real active car
+    return os.path.join(os.environ.get("OBD_DATA_ROOT") or CARS, "active.txt")
 
 
 def active_id():
     try:
-        with open(os.path.join(CARS, "active.txt")) as f:
+        with open(active_file(), encoding="utf-8") as f:
             cid = f.read().strip()
         if cid in ids():
             return cid
@@ -36,12 +41,12 @@ def active():
 def set_active(cid):
     if cid not in ids():
         raise ValueError(f"no car profile {cid!r}")
-    with open(os.path.join(CARS, "active.txt"), "w") as f:
+    with open(active_file(), "w", encoding="utf-8") as f:
         f.write(cid)
 
 
 def save(profile):
-    with open(os.path.join(CARS, profile["id"] + ".json"), "w") as f:
+    with open(os.path.join(CARS, profile["id"] + ".json"), "w", encoding="utf-8") as f:
         json.dump(profile, f, indent=1, ensure_ascii=False)
 
 

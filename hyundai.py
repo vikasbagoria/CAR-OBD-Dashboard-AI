@@ -74,11 +74,17 @@ NRC = {0x10: "general reject", 0x11: "service not supported", 0x12: "sub-functio
 SUZUKI_MODULES = [("7E0", "Engine control (ECM)")]
 MAKES = {"Hyundai": {"modules": MODULES, "defs": "hyundai_pids.json"},
          "Suzuki": {"modules": SUZUKI_MODULES, "defs": "suzuki_pids.json"}}
+# Any other make: the engine computer only, on its standard OBD address, with no maker-specific requests.
+# The Hyundai address list means other things on other cars (an address may be the ABS or airbag there).
+OTHER_MAKE = {"modules": [("7E0", "Engine control (ECM)")], "defs": None}
+# Any other make: the engine computer only, on its standard OBD address, with no maker-specific requests.
+# The Hyundai address list means other things on other cars (an address may be the ABS or airbag there).
+OTHER_MAKE = {"modules": [("7E0", "Engine control (ECM)")], "defs": None}
 
 
 def load_defs(fname="hyundai_pids.json"):
     try:
-        with open(os.path.join(HERE, fname)) as f:
+        with open(os.path.join(HERE, fname), encoding="utf-8") as f:
             return json.load(f)["pids"]
     except Exception:
         return []
@@ -180,10 +186,10 @@ class Scanner:
     def __init__(self, link, log=lambda *_: None, make="Hyundai"):
         self.link = link
         self.log = log
-        cfg = MAKES.get(make, MAKES["Hyundai"])
+        cfg = MAKES.get(make, OTHER_MAKE)
         self.make = make
         self.modules = cfg["modules"]
-        self.defs = load_defs(cfg["defs"])
+        self.defs = load_defs(cfg["defs"]) if cfg["defs"] else []
         for d in self.defs:
             d["_code"] = compile_eq(d.get("eq"))
         self.cur = None

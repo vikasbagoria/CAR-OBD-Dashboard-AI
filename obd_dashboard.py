@@ -3,9 +3,11 @@
 OBD Live: reads everything a standard ELM327 can get from the car and serves it
 as a live dashboard on http://127.0.0.1:8327
 
-  .venv/bin/python obd_dashboard.py                 # via OBD Bridge.app (recommended on macOS)
-  .venv/bin/python obd_dashboard.py --port /dev/cu.OBDII
-  .venv/bin/python obd_dashboard.py --demo          # fake data, no car needed
+  macOS    .venv/bin/python obd_dashboard.py                 # via OBD Bridge.app (recommended)
+           .venv/bin/python obd_dashboard.py --port /dev/cu.OBDII
+  Windows  .venv\\Scripts\\python obd_dashboard.py             # via bt_bridge_win.py (start.bat runs both)
+           .venv\\Scripts\\python obd_dashboard.py --port COM5
+  both     ... obd_dashboard.py --demo                       # fake data, no car needed
 
 What it collects
   * Mode 01  every supported live PID, polled continuously (6 PIDs per request on CAN)
@@ -29,6 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import cars
 LOGDIR = os.path.join(HERE, "logs")
 BRIDGE_STATUS = os.path.join(LOGDIR, "bridge_status.json")
+WINDOWS = os.name == "nt"
+BRIDGE_HINT = ("The Bluetooth bridge is not running. Start it with start.bat" if WINDOWS
+               else "OBD Bridge.app is not running. Start it with ./start.sh")
 os.makedirs(LOGDIR, exist_ok=True)
 
 # Polled every cycle; everything else live is polled every SLOW_EVERY cycles.
@@ -214,6 +219,18 @@ class Trip:
         self.ve = float(p.get("volumetric_efficiency", 0.85))
         self.price = float(p.get("fuel_price", 100.0))
         self.cur = p.get("currency", "")
+        # What the engine burns. Default petrol: 14.7 g of air per g of fuel, 745 g per litre.
+        # A CNG car sets "fuel" in its profile (17.2, 1000 g per kg): every "litre" below is then a kg.
+        fuel = p.get("fuel") or {}
+        self.fuel_name, self.fuel_unit = fuel.get("name", "petrol"), fuel.get("unit", "L")
+        self.afr = float(fuel.get("air_fuel_ratio", 14.7))
+        self.gpu = float(fuel.get("grams_per_unit", 745.0))
+        # What the engine burns. Default petrol: 14.7 g of air per g of fuel, 745 g per litre.
+        # A CNG car sets "fuel" in its profile (17.2, 1000 g per kg): every "litre" below is then a kg.
+        fuel = p.get("fuel") or {}
+        self.fuel_name, self.fuel_unit = fuel.get("name", "petrol"), fuel.get("unit", "L")
+        self.afr = float(fuel.get("air_fuel_ratio", 14.7))
+        self.gpu = float(fuel.get("grams_per_unit", 745.0))
         self.car = cars.active_id()
         self.FILE = os.path.join(cars.car_dir(), "trip_last.json")
         self.FILL_FILE = os.path.join(cars.car_dir(), "fuel_calibration.json")
@@ -226,14 +243,14 @@ class Trip:
 
     def load_fill(self):
         try:
-            with open(self.FILL_FILE) as f:
+            with open(self.FILL_FILE, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {"since": None, "est_l": 0.0, "km": 0.0, "history": []}
 
     def save_fill(self):
         try:
-            with open(self.FILL_FILE, "w") as f:
+            with open(self.FILL_FILE, "w", encoding="utf-8") as f:
                 json.dump(self.fill, f, indent=1)
         except Exception:
             pass
@@ -244,12 +261,12 @@ class Trip:
         maf = g("MAF")
         if maf is not None and rpm and rpm > 300:          # measured airflow beats the speed-density estimate
             self.method = "airflow sensor (MAF)"
-            return maf * (self.ve / 0.85) / (14.7 * (lam or 1.0)) * 3600 / 745.0
+            return maf * (self.ve / 0.85) / (self.afr * (lam or 1.0)) * 3600 / self.gpu
         self.method = "intake pressure estimate"
         if None in (rpm, mapk, iat) or rpm <= 300:
             return None
         air = (mapk * 1000) * (self.disp * rpm / 120.0) * self.ve / (287.05 * (iat + 273.15)) * 1000.0  # g/s
-        return air / (14.7 * (lam or 1.0)) * 3600 / 745.0
+        return air / (self.afr * (lam or 1.0)) * 3600 / self.gpu
 
     def fill_update(self, live):
         now = time.time()
@@ -316,7 +333,7 @@ class Trip:
             except Exception:
                 traceback.print_exc()
         try:
-            with open(self.FILE, "w") as f:
+            with open(self.FILE, "w", encoding="utf-8") as f:
                 json.dump(dict(self.d, active=False, ended=self.ended), f, indent=1)
         except Exception:
             pass
@@ -324,7 +341,7 @@ class Trip:
     def load_last(self):
         """Show the last finished trip after a restart, until a new trip starts."""
         try:
-            with open(self.FILE) as f:
+            with open(self.FILE, encoding="utf-8") as f:
                 d = json.load(f)
             self.ended, self.active = d.pop("ended"), False
             d.pop("active", None)
@@ -394,10 +411,12 @@ class Trip:
         d["method"] = getattr(self, "method", None)
         f = self.fill
         d["fill"] = {"since": f.get("since"), "est_l": round(f.get("est_l", 0.0), 2), "km": round(f.get("km", 0.0), 1),
-                     "last": (f.get("history") or [None])[-1], "ve": self.ve}
+                     "last": (f.get("history") or [None])[-1], "ve": self.ve, "unit": self.fuel_unit}
         d["cost"] = round(d["fuel_l"] * self.price, 2)
         d["currency"] = self.cur
         d["price"] = self.price
+        d["fuel_name"], d["fuel_unit"] = self.fuel_name, self.fuel_unit
+        d["fuel_name"], d["fuel_unit"] = self.fuel_name, self.fuel_unit
         d["avg_kmpl"] = round(d["distance_km"] / d["fuel_l"], 1) if d["fuel_l"] > 0.02 and d["distance_km"] > 0.2 else None
         d["fuel_l"] = round(d["fuel_l"], 3)
         d["distance_km"] = round(d["distance_km"], 2)
@@ -561,7 +580,7 @@ class CarReader(threading.Thread):
 
     def bridge(self):
         try:
-            with open(BRIDGE_STATUS) as f:
+            with open(BRIDGE_STATUS, encoding="utf-8") as f:
                 b = json.load(f)
             if time.time() - b.get("updated", 0) > 10:
                 b["state"] = "not running"
@@ -573,12 +592,16 @@ class CarReader(threading.Thread):
         if not self.port.startswith("socket://"):
             return
         while True:
+            if self.switch_pending:         # car chosen in the menu while no adapter is connected: apply it now
+                self.init_car()
             b = self.bridge()
             with self.s.lock:
                 self.s.conn["bridge"] = b
                 if not b or b.get("state") != "up":
+                    # bridge gone -> say how to start it; bridge trying -> show why it cannot reach the adapter
+                    gone = not b or b.get("state") in ("not running", "stopped", "crashed")
                     self.s.conn.update(status="waiting for bluetooth",
-                                       error=None if b else "OBD Bridge.app is not running. Start it with ./start.sh")
+                                       error=BRIDGE_HINT if gone else b.get("last_error"))
                     self.s.bump()
             if b and b.get("state") == "up":
                 self.bridge_gen = b.get("link_generation")
@@ -911,7 +934,7 @@ class CarReader(threading.Thread):
 
     def open_csv(self):
         path = os.path.join(LOGDIR, time.strftime("drive-%Y%m%d-%H%M%S.csv"))
-        self.csv_f = open(path, "w", newline="")
+        self.csv_f = open(path, "w", newline="", encoding="utf-8")
         self.csv = csv.writer(self.csv_f)
         self.csv.writerow(["timestamp", "pid", "value", "unit"])
         with self.s.lock:
@@ -1041,7 +1064,7 @@ class CarReader(threading.Thread):
             import re_learn
             self.learner = re_learn.Learner()
         try:
-            with open(self.modules_file(), "w") as f:
+            with open(self.modules_file(), "w", encoding="utf-8") as f:
                 json.dump(mods, f, indent=1, default=str)
         except Exception:
             pass
@@ -1057,7 +1080,7 @@ class CarReader(threading.Thread):
 
     def load_modules(self):
         try:
-            with open(self.modules_file()) as f:
+            with open(self.modules_file(), encoding="utf-8") as f:
                 mods = json.load(f)
         except Exception:
             return False
@@ -1386,7 +1409,7 @@ def ser_status(s):
 
 
 WMI = {"MAL": "Hyundai (India)", "MA3": "Maruti Suzuki", "MAT": "Tata Motors", "MAJ": "Ford India", "MA1": "Mahindra",
-       "MAK": "Honda Cars India", "MBH": "Suzuki (India)", "MBJ": "Toyota Kirloskar", "MEX": "Volkswagen India",
+       "MAK": "Honda Cars India", "MEE": "Renault (India)", "MBH": "Suzuki (India)", "MBJ": "Toyota Kirloskar", "MEX": "Volkswagen India",
        "MZB": "Kia (India)", "MZ7": "MG Motor India", "MBL": "Hero MotoCorp", "MC2": "Volvo Eicher",
        "KMH": "Hyundai (Korea)", "KNA": "Kia (Korea)", "JHM": "Honda (Japan)", "JT": "Toyota (Japan)",
        "WVW": "Volkswagen", "WBA": "BMW", "WDD": "Mercedes-Benz", "1HG": "Honda (USA)", "SAL": "Land Rover"}
@@ -1489,8 +1512,8 @@ class ReplayReader(CarReader):
         d = cars.car_dir()
         with self.s.lock:
             self.s.reset_for_car()
-        h = json.load(open(os.path.join(d, "health.json")))
-        mods = json.load(open(os.path.join(d, "modules.json")))
+        h = json.load(open(os.path.join(d, "health.json"), encoding="utf-8"))
+        mods = json.load(open(os.path.join(d, "modules.json"), encoding="utf-8"))
         with self.s.lock:
             v = h.get("vehicle", {})
             v["profile"] = car_profile()
@@ -1519,7 +1542,7 @@ class ReplayReader(CarReader):
         obd = self.obd
         path = os.path.join(cars.car_dir(), "drive.csv")
         rows = []
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             r = csv.reader(f)
             next(r, None)
             for ts, name, val, unit in r:
@@ -1731,22 +1754,38 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, '{"error":"not found"}')
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = not WINDOWS      # on Windows this option would let two dashboards share the port
+
+
+def keep_awake():
+    """Windows: keep the PC and its display awake for as long as the dashboard runs (start.sh uses caffeinate on a Mac).
+    The request lasts as long as the calling thread, so call this from the main thread."""
+    if WINDOWS:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000001, 0x00000002
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+
+
 def main():
     global READER
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", default="socket://127.0.0.1:35000", help="adapter: socket://host:port (bridge) or /dev/cu.*")
+    ap.add_argument("--port", default="socket://127.0.0.1:35000",
+                    help="adapter: socket://host:port (bridge), or a serial port: /dev/cu.* on macOS, COM5 on Windows")
     ap.add_argument("--baud", type=int, default=38400)
     ap.add_argument("--http", type=int, default=8327)
     ap.add_argument("--demo", action="store_true", help="fake data, no car needed")
     ap.add_argument("--replay", nargs="?", const=os.path.join(HERE, "sample_data"), default=None,
                     help="play back recorded drives from this folder (default: sample_data/)")
     ap.add_argument("--replay-skip", type=float, default=0, help="seconds to skip into the recorded drive")
+    ap.add_argument("--open", action="store_true", help="open the dashboard in the default browser")
     a = ap.parse_args()
     if a.replay:
         import shutil
         work = os.path.join(LOGDIR, "replay")             # play from a copy so the samples never change
         shutil.rmtree(work, ignore_errors=True)
-        shutil.copytree(a.replay, work)
+        shutil.copytree(a.replay, work, dirs_exist_ok=True)     # Windows cannot delete a file that is still open
         os.environ["OBD_DATA_ROOT"] = work
         if cars.active_id() not in [d for d in os.listdir(work) if os.path.isdir(os.path.join(work, d))]:
             cars.set_active(sorted(os.listdir(work))[0])
@@ -1755,11 +1794,18 @@ def main():
         READER = ReplayReader(STATE, work, a.replay_skip)
     else:
         READER = DemoReader(STATE) if a.demo else CarReader(STATE, a.port, a.baud)
+        if not a.demo:
+            keep_awake()
+    srv = Server(("127.0.0.1", a.http), Handler)
     READER.start()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.http), Handler)
-    srv.daemon_threads = True
     print(f"OBD Live dashboard: http://127.0.0.1:{a.http}  (source: {'replay of ' + a.replay if a.replay else 'demo' if a.demo else a.port})", flush=True)
-    srv.serve_forever()
+    if a.open:
+        import webbrowser
+        threading.Timer(1.0, webbrowser.open, [f"http://127.0.0.1:{a.http}"]).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("stopped", flush=True)
 
 
 if __name__ == "__main__":

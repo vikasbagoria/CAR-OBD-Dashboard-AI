@@ -324,7 +324,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
     <div class="trip-grid" id="tripGrid"></div>
     <div class="card panel" style="margin-top:14px"><h3>Where the time went <button class="i" data-info="timesplit"></button></h3><div id="tripSplit"></div></div>
     <div class="card panel" style="margin-top:14px"><h3>Make mileage exact with a fill-up <button class="i" data-info="fillcal"></button></h3><div id="fillBox"></div></div>
-    <p class="hint" style="margin-top:14px;max-width:900px">Fuel is estimated from intake pressure, engine speed and air temperature (the 'speed-density' method). This car doesn't report its fuel use, so treat these as good estimates, not pump-exact. Price per litre is set in <span class="mono">car.json</span>.</p>
+    <p class="hint" style="margin-top:14px;max-width:900px">Fuel is estimated from intake pressure, engine speed and air temperature (the 'speed-density' method). This car doesn't report its fuel use, so treat these as good estimates, not pump-exact. The fuel (petrol or CNG) and its price per litre or kg are set in the car's file in <span class="mono">cars/</span>.</p>
   </section>
 
   <!-- PAST TRIPS -->
@@ -959,16 +959,18 @@ function renderTripBtn(t){
   if (t.active){ b.className = "btn"; b.innerHTML = `<span class="dot on pulse"></span>End trip · ${dur(Date.now()/1000 - t.started)}`; }
   else { b.className = "btn primary"; b.textContent = "Start trip"; }
 }
+const smallUnit = (u) => u === "kg" ? "g" : "ml";      // amounts under 1 are shown x1000
 function renderTrip(t){
   if (!t) return;
   const cur = t.currency || "", lp100 = t.avg_kmpl ? (100 / t.avg_kmpl).toFixed(1) : null;
+  const fu = t.fuel_unit || "L", fn = t.fuel_name || "petrol";      // a CNG car counts in kg
   const how = t.method ? ` · fuel from ${t.method}` : "";
-  $("tripSince").textContent = (t.ended ? `Trip summary · ${dur(t.ended - t.started)} long · ended ${ago(t.ended)} · petrol at ${cur}${t.price}/L` : t.active ? `Trip running for ${dur(Date.now()/1000 - t.started)} · hidden-data decoding is on · petrol at ${cur}${t.price}/L` : `Counting since the dashboard started ${ago(t.started)} · press Start trip for a fresh trip · petrol at ${cur}${t.price}/L`) + how;
+  $("tripSince").textContent = (t.ended ? `Trip summary · ${dur(t.ended - t.started)} long · ended ${ago(t.ended)} · ${fn} at ${cur}${t.price}/${fu}` : t.active ? `Trip running for ${dur(Date.now()/1000 - t.started)} · hidden-data decoding is on · ${fn} at ${cur}${t.price}/${fu}` : `Counting since the dashboard started ${ago(t.started)} · press Start trip for a fresh trip · ${fn} at ${cur}${t.price}/${fu}`) + how;
   const big = (k, info, v, u, sub) => `<div class="card"><div class="k">${k} ${info ? ib(info) : ""}</div><div class="v">${v}<small>${u}</small></div><div class="s">${sub || ""}</div></div>`;
   $("tripHero").innerHTML =
-    big("Mileage now", "mileage", t.kmpl_now != null ? t.kmpl_now.toFixed(1) : (t.lph != null ? "idle" : "—"), t.kmpl_now != null ? "km/L" : "", t.lph != null ? `burning ${t.lph.toFixed(1)} L per hour` : "") +
-    big("Trip average", "mileage", t.avg_kmpl != null ? t.avg_kmpl.toFixed(1) : "—", t.avg_kmpl != null ? "km/L" : "", lp100 ? `${lp100} L/100 km` : "needs a few hundred metres") +
-    big("Fuel used", "", t.fuel_l < 1 ? Math.round(t.fuel_l * 1000) : t.fuel_l.toFixed(2), t.fuel_l < 1 ? "ml" : "L", `including ${dur(t.idle_s)} of idling`) +
+    big("Mileage now", "mileage", t.kmpl_now != null ? t.kmpl_now.toFixed(1) : (t.lph != null ? "idle" : "—"), t.kmpl_now != null ? "km/" + fu : "", t.lph != null ? `burning ${t.lph.toFixed(1)} ${fu} per hour` : "") +
+    big("Trip average", "mileage", t.avg_kmpl != null ? t.avg_kmpl.toFixed(1) : "—", t.avg_kmpl != null ? "km/" + fu : "", lp100 ? `${lp100} ${fu}/100 km` : "needs a few hundred metres") +
+    big("Fuel used", "", t.fuel_l < 1 ? Math.round(t.fuel_l * 1000) : t.fuel_l.toFixed(2), t.fuel_l < 1 ? smallUnit(fu) : fu, `including ${dur(t.idle_s)} of idling`) +
     big("Trip cost", "", cur + (t.cost < 10 ? t.cost.toFixed(2) : Math.round(t.cost)), "", `${t.distance_km.toFixed(1)} km driven`);
   const sm = (k, v, u) => `<div class="card"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`;
   $("tripGrid").innerHTML = sm("Distance", t.distance_km.toFixed(2), "km") + sm("Engine on", dur(t.engine_s), "") +
@@ -999,7 +1001,7 @@ function renderTripList(){
     const s = x.summary || {}, cur = s.currency || "";
     return `<button class="tcard ${x.id === tripSel ? "on" : ""}" data-id="${esc(x.id)}"><div class="d">${fmtDate(x.started)} · ${fmtTime(x.started)}</div>
       <div class="s">${dur(x.ended - x.started)}${x.highlights && x.highlights.stops != null ? ` · ${x.highlights.stops} stop${x.highlights.stops === 1 ? "" : "s"}` : ""}</div>
-      <div class="m"><span>${(s.distance_km ?? 0).toFixed(1)}<small>km</small></span><span>${s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—"}<small>km/L</small></span><span>${cur}${Math.round(s.cost || 0)}</span></div></button>`;
+      <div class="m"><span>${(s.distance_km ?? 0).toFixed(1)}<small>km</small></span><span>${s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—"}<small>km/${s.fuel_unit || "L"}</small></span><span>${cur}${Math.round(s.cost || 0)}</span></div></button>`;
   }).join("") : `<div class="card panel empty">No trips yet. Press <b>Start trip</b> before your next drive and <b>End trip</b> when you park. Each trip is saved here.</div>`;
   $("tripList").querySelectorAll(".tcard").forEach(b => b.onclick = () => openTrip(b.dataset.id));
 }
@@ -1021,6 +1023,8 @@ const CHARTS = [
 function renderTripDetail(){
   const d = tripDoc; if (!d) return;
   const s = d.summary || {}, h = d.highlights || {}, cur = s.currency || "", t0 = d.started;
+  const fu = s.fuel_unit || "L";
+  CHARTS.find(c => c.k === "LPH").unit = fu + "/h";
   const rel = (t) => t == null ? "" : `at ${fmtElapsed(t - t0)} into the trip · ${fmtClock(t)}`;
   const tile = (k, v, u) => `<div class="card"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`;
   const bars = (title, list) => { const mx = Math.max(1, ...list.map(b => b.seconds)); return `<div class="card panel"><h3>${title}</h3><div class="bars">${list.map(b => `<div class="row"><span>${esc(b.label)}</span><div class="bar"><i style="width:${b.seconds / mx * 100}%"></i></div><span>${dur(b.seconds)}</span></div>`).join("")}</div></div>`; };
@@ -1033,7 +1037,7 @@ function renderTripDetail(){
     h.stops != null && ["Stop-and-go", `${h.stops} full stop${h.stops === 1 ? "" : "s"}`, ""],
   ].filter(Boolean);
   $("tripDetail").innerHTML = `<div class="th"><div><h3>${fmtDate(d.started)}, ${fmtTime(d.started)}</h3><div class="sub">${dur(d.ended - d.started)} · ${fmtTime(d.started)} to ${fmtTime(d.ended)}</div></div></div>
-    <div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile("Fuel", s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l < 1 ? "ml" : "L")}${tile("Cost", cur + (s.cost != null ? Math.round(s.cost) : "—"), "")}${tile("Mileage", s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/L")}
+    <div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile("Fuel", s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l < 1 ? smallUnit(fu) : fu)}${tile("Cost", cur + (s.cost != null ? Math.round(s.cost) : "—"), "")}${tile("Mileage", s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/" + fu)}
       ${tile("Top speed", Math.round(s.max_speed || 0), "km/h")}${tile("Highest rpm", Math.round(s.max_rpm || 0).toLocaleString(), "")}${tile("Standing still", dur(s.idle_s || 0), "")}${tile("Moving", dur(s.moving_s || 0), "")}</div>
     <div class="card panel" style="margin-top:12px"><h3>The drive, second by second <span class="sub">hover or drag across any chart</span></h3><div id="charts">${CHARTS.map(c => `<div class="chart"><div class="ch">${c.label}<span data-read="${c.k}"></span></div><canvas data-k="${c.k}"></canvas></div>`).join("")}<div class="hint" id="chartTime" style="margin-top:8px"></div></div></div>
     <div class="cols" style="margin-top:12px"><div class="card panel"><h3>Highlights</h3><div class="list">${hl.map(x => `<div class="li"><div><div class="name">${esc(x[0])}</div>${x[2] ? `<div class="sub">${esc(x[2])}</div>` : ""}</div><span class="mono">${esc(x[1])}</span></div>`).join("")}</div></div>
@@ -1091,31 +1095,32 @@ function renderFill(f){
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   const last = f.last;
+  const fu = f.unit || "L", amount = fu === "L" ? "litres" : fu;
   const lastHtml = last ? `<div class="list" style="margin-top:14px">
       <div class="li"><span class="name">Last fill-up</span><span class="sub">${new Date(last.at * 1000).toLocaleDateString()}</span></div>
-      <div class="li"><span class="name">Pump said</span><span class="mono">${last.pumped_l} L</span></div>
-      <div class="li"><span class="name">Dashboard had estimated</span><span class="mono">${last.estimated_l} L</span></div>
-      <div class="li"><span class="name">Real mileage over ${last.km} km</span><span class="mono"><b>${last.real_kmpl ?? "—"} km/L</b></span></div>
+      <div class="li"><span class="name">Pump said</span><span class="mono">${last.pumped_l} ${fu}</span></div>
+      <div class="li"><span class="name">Dashboard had estimated</span><span class="mono">${last.estimated_l} ${fu}</span></div>
+      <div class="li"><span class="name">Real mileage over ${last.km} km</span><span class="mono"><b>${last.real_kmpl ?? "—"} km/${fu}</b></span></div>
       <div class="li"><span class="name">Correction applied</span><span class="mono">estimate was ${Math.round(Math.abs(1 - last.factor) * 100)}% ${last.factor < 1 ? "high" : "low"}, now fixed</span></div></div>` : "";
   if (!f.since){
     box.innerHTML = `<div class="list">
       <div class="li"><div><div class="name">Step 1</div><div class="sub">At the pump, fill the tank until it clicks off, then press this.</div></div><button class="btn primary" id="fillStart">Tank is full now</button></div>
       <div class="li"><div><div class="name">Step 2</div><div class="sub">Drive normally for a few days with the dashboard running.</div></div></div>
-      <div class="li"><div><div class="name">Step 3</div><div class="sub">Fill to full again and enter the litres the pump shows.</div></div></div></div>${lastHtml}`;
+      <div class="li"><div><div class="name">Step 3</div><div class="sub">Fill to full again and enter the ${amount} the pump shows.</div></div></div></div>${lastHtml}`;
     $("fillStart").onclick = async () => { await fetch("/api/fill/start", {method:"POST"}); };
     return;
   }
   box.innerHTML = `<div class="list">
     <div class="li"><span class="name">Tank filled to full</span><span class="sub">${ago(f.since)}</span></div>
     <div class="li"><span class="name">Driven since (while the dashboard was running)</span><span class="mono">${f.km} km</span></div>
-    <div class="li"><span class="name">Dashboard's fuel estimate since</span><span class="mono">${f.est_l} L</span></div>
-    <div class="li"><div><div class="name">At your next fill-up</div><div class="sub">Fill to full again, then type the litres from the pump.</div></div>
-      <div style="display:flex;gap:8px;align-items:center"><input class="search" id="fillLitres" type="number" step="0.01" min="0" placeholder="Litres" style="width:110px" value="${esc(fillInput)}"><button class="btn primary" id="fillDone">Calibrate</button></div></div>
+    <div class="li"><span class="name">Dashboard's fuel estimate since</span><span class="mono">${f.est_l} ${fu}</span></div>
+    <div class="li"><div><div class="name">At your next fill-up</div><div class="sub">Fill to full again, then type the ${amount} from the pump.</div></div>
+      <div style="display:flex;gap:8px;align-items:center"><input class="search" id="fillLitres" type="number" step="0.01" min="0" placeholder="${fu === "L" ? "Litres" : fu}" style="width:110px" value="${esc(fillInput)}"><button class="btn primary" id="fillDone">Calibrate</button></div></div>
     <div class="li"><span class="sub" id="fillMsg">Tip: only drive with the dashboard running between fill-ups, or the comparison is off.</span><button class="btn" id="fillRestart">Restart from full tank</button></div></div>${lastHtml}`;
   $("fillLitres").oninput = (e) => fillInput = e.target.value;
   $("fillDone").onclick = async () => {
     const l = parseFloat($("fillLitres").value);
-    if (!(l > 0)){ $("fillMsg").textContent = "Enter the litres shown on the pump."; return; }
+    if (!(l > 0)){ $("fillMsg").textContent = `Enter the ${amount} shown on the pump.`; return; }
     const r = await (await fetch("/api/fill/done?litres=" + encodeURIComponent(l), {method:"POST"})).json();
     if (!r.ok){ $("fillMsg").textContent = r.why; return; }
     fillInput = "";
@@ -1172,7 +1177,7 @@ function renderConn(c){
       : "Waiting for the engine to start. Only the battery voltage is checked every 15 seconds, so the car's computers can sleep. The dashboard reconnects by itself when you start the engine.";
   } else if (!ok && c.status !== "starting"){
     title = "Not connected.";
-    text = /ignition/i.test(c.error || "") ? "Turn the key to ON or start the engine." : /not running/i.test(c.error || "") ? "Start the Bluetooth bridge (OBD Bridge.app)." : "Reconnecting to the car automatically. Make sure the adapter is plugged in and the ignition is on.";
+    text = /ignition/i.test(c.error || "") ? "Turn the key to ON or start the engine." : /not running/i.test(c.error || "") ? "Start the Bluetooth bridge: run start.sh on a Mac, start.bat on Windows." : "Reconnecting to the car automatically. Make sure the adapter is plugged in and the ignition is on.";
   }
   $("banner").classList.toggle("show", !!title); $("bannerTitle").textContent = title; $("bannerText").textContent = text;
   $("wakeBtn").hidden = !parked;

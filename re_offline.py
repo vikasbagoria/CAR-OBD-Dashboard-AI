@@ -4,7 +4,7 @@ import numpy as np
 S = collections.defaultdict(list)
 import cars
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(cars.car_dir(), "re_samples.jsonl")
-for line in open(SRC):
+for line in open(SRC, encoding="utf-8"):
     d = json.loads(line); S[(d["hdr"], d["req"])].append((bytes.fromhex(d["hex"]), d["refs"]))
 SCALES = {
   "temp": [(1, -40, "raw-40"), (0.75, -48, "raw*0.75-48"), (0.5, -40, "raw/2-40"), (1, -50, "raw-50")],

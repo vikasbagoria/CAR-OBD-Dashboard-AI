@@ -53,12 +53,12 @@ class Learner:
         self.maxlen = maxlen
         self.result = {"blocks": [], "fields": [], "updated": None, "samples": 0}
         self.load()
-        self._fh = open(self.path, "a")
+        self._fh = open(self.path, "a", encoding="utf-8")
 
     def load(self):
         """Resume from earlier sessions so learning accumulates across drives."""
         try:
-            with open(self.path) as f:
+            with open(self.path, encoding="utf-8") as f:
                 for line in f:
                     try:
                         d = json.loads(line)

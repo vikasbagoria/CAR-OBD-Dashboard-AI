@@ -12,7 +12,8 @@ def tdir():
     d = os.path.join(cars.car_dir(), "trips")
     os.makedirs(d, exist_ok=True)
     return d
-SERIES = ["SPEED", "RPM", "ENGINE_LOAD", "THROTTLE_POS", "INTAKE_PRESSURE", "COOLANT_TEMP", "TIMING_ADVANCE", "LPH"]
+SERIES = ["SPEED", "RPM", "ENGINE_LOAD", "THROTTLE_POS", "INTAKE_PRESSURE", "COOLANT_TEMP", "TIMING_ADVANCE", "LPH",
+          "SHORT_FUEL_TRIM_1", "LONG_FUEL_TRIM_1", "O2_B1S1", "FUEL_MODE"]       # FUEL_MODE: 1 petrol, 2 CNG, 0 not marked
 SPEED_BANDS = [(0, 1, "Stopped"), (1, 20, "1–20 km/h"), (20, 40, "20–40"), (40, 60, "40–60"), (60, 80, "60–80"), (80, 999, "80+")]
 RPM_BANDS = [(0, 1000, "Idle (<1000)"), (1000, 2000, "1000–2000"), (2000, 3000, "2000–3000"), (3000, 4000, "3000–4000"), (4000, 99999, "4000+")]
 
@@ -91,10 +92,12 @@ def highlights(series):
     return h
 
 
-def save(summary, series, started, ended):
+def save(summary, series, started, ended, checkup=None):
     DIR = tdir()
     tid = time.strftime("%Y%m%d-%H%M%S", time.localtime(started))
     doc = {"id": tid, "started": started, "ended": ended, "summary": summary, "series": series, "highlights": highlights(series)}
+    if checkup:
+        doc["checkup"] = checkup                # the engine check-up as it stood when the trip ended
     with open(os.path.join(DIR, tid + ".json"), "w", encoding="utf-8") as f:
         json.dump(doc, f)
     return tid

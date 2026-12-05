@@ -48,6 +48,7 @@ def set_active(cid):
 def save(profile):
     with open(os.path.join(CARS, profile["id"] + ".json"), "w", encoding="utf-8") as f:
         json.dump(profile, f, indent=1, ensure_ascii=False)
+        f.write("\n")
 
 
 def car_dir(cid=None):

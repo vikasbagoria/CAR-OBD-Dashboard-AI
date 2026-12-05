@@ -8,6 +8,7 @@
 :root{
   --bg:#f1f1f1; --surface:#ffffff; --surface-2:#f7f7f7; --ink:#111111; --ink-2:#3b3b3b;
   --muted:#6f6f6f; --faint:#a6a6a6; --line:#e3e3e3; --line-2:#cdcdcd; --fill:rgba(0,0,0,.06);
+  --petrol:#1a66cc; --cng:#147a3a;                      /* the two fuels: petrol is blue, CNG is green, wherever they are named */
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
 }
@@ -15,11 +16,13 @@
   :root:not([data-theme="light"]){
     --bg:#0a0a0a; --surface:#141414; --surface-2:#1b1b1b; --ink:#f2f2f2; --ink-2:#d2d2d2;
     --muted:#8e8e8e; --faint:#5a5a5a; --line:#242424; --line-2:#383838; --fill:rgba(255,255,255,.07);
+    --petrol:#6aa9ff; --cng:#4cc779;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0a0a0a; --surface:#141414; --surface-2:#1b1b1b; --ink:#f2f2f2; --ink-2:#d2d2d2;
   --muted:#8e8e8e; --faint:#5a5a5a; --line:#242424; --line-2:#383838; --fill:rgba(255,255,255,.07);
+  --petrol:#6aa9ff; --cng:#4cc779;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -137,6 +140,7 @@ details.more .grid{margin-top:12px}
 .code-card{display:flex;gap:14px;align-items:baseline;padding:12px 14px;border:1.5px solid var(--ink);border-radius:10px;margin-bottom:8px}
 .code-card b{font:700 17px var(--mono)}
 .empty{color:var(--muted);padding:4px 0}
+.card.empty{padding:16px 18px}
 
 /* car */
 .carhero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:26px 28px}
@@ -187,6 +191,36 @@ details.more .grid{margin-top:12px}
 .trip-grid .card .v small{font:500 13px var(--sans);color:var(--muted);margin-left:4px}
 .split{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin-top:10px}
 .split i{display:block;height:100%}
+/* engine check-up */
+.fuelbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fuelbar .subnav{margin:0}
+.fuelbar .subnav button{font-size:14px;font-weight:600;padding:9px 20px}
+.f-petrol,th.f-petrol{color:var(--petrol)}
+.f-cng,th.f-cng{color:var(--cng)}
+span.f-petrol,span.f-cng{font-weight:600}
+.subnav button[data-mode="petrol"],.subnav button[data-fuel="petrol"]{color:var(--petrol);border-color:color-mix(in srgb,var(--petrol) 50%,var(--line-2))}
+.subnav button[data-mode="cng"],.subnav button[data-fuel="cng"]{color:var(--cng);border-color:color-mix(in srgb,var(--cng) 50%,var(--line-2))}
+.subnav button[data-mode="petrol"].on,.subnav button[data-fuel="petrol"].on{background:var(--petrol);border-color:var(--petrol);color:var(--bg)}
+.subnav button[data-mode="cng"].on,.subnav button[data-fuel="cng"].on{background:var(--cng);border-color:var(--cng);color:var(--bg)}
+.fuelkey i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin:0 5px 2px 10px;background:currentColor}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:4px 0 6px}
+.stat .k{font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.stat .v{font:700 36px/1.15 var(--mono);letter-spacing:-.03em;margin-top:6px;white-space:nowrap}
+.stat .v small{font:500 14px var(--sans);color:var(--muted);margin-left:5px;letter-spacing:0}
+.stat .s{font-size:12.5px;color:var(--muted);margin-top:3px}
+.chk .head{font-size:16px;font-weight:600;line-height:1.35;margin-bottom:6px}
+.chk .next{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink-2)}
+.chk table{margin-top:10px}
+.chk td:first-child,.chk th:first-child{padding-left:0;white-space:normal}
+.chk td:not(:first-child),.chk th:not(:first-child){text-align:right;white-space:nowrap;padding-right:0}
+.badge.warn{border-color:var(--ink);color:var(--ink)}
+/* fuel correction: a bar growing left (taking fuel away) or right (adding) from zero; the shaded middle is the normal ±10% */
+.trim{position:relative;width:84px;height:6px;border-radius:3px;background:var(--line);margin:6px 0 0 auto}
+.trim b{position:absolute;left:30%;width:40%;top:0;bottom:0;background:var(--line-2)}
+.trim i{position:absolute;top:-2px;bottom:-2px;border-radius:2px;background:var(--ink)}
+.seg{display:flex;gap:2px;height:8px;width:150px;margin:7px 0 0 auto}
+.seg i{display:block;height:100%;border-radius:2px;min-width:2px}
+@media (max-width:760px){.stats{grid-template-columns:1fr;gap:14px}}
 /* cylinders */
 .cyls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .cyl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 12px}
@@ -207,6 +241,25 @@ details.more .grid{margin-top:12px}
 .tcard .s{font-size:13px;color:var(--muted);margin-top:4px}
 .tcard .m{display:flex;gap:14px;margin-top:10px;font:600 14px var(--mono)}
 .tcard .m small{font:500 11px var(--sans);color:var(--muted);margin-left:3px}
+/* bringing in a recording made by a phone app */
+.imp{margin-bottom:12px}
+.imp h3{margin-bottom:6px}
+.imp .btn{margin-top:12px}
+.impf{padding:11px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
+.impf:first-child{border-top:0}
+.imp .impf:first-child{border-top:1px solid var(--line);margin-top:12px}
+.impf .n{font-weight:600;overflow-wrap:anywhere}
+.impf .subnav{margin:7px 0 0}
+.impf .subnav button{padding:5px 12px;font-size:12.5px}
+.impf p{margin:5px 0 0;color:var(--ink-2)}
+.impf p b{font-weight:600;color:var(--ink)}
+.impgo{display:flex;gap:8px;flex-wrap:wrap}
+details.how{margin-top:14px;font-size:13px;color:var(--ink-2);line-height:1.5}
+details.how summary{cursor:pointer;color:var(--muted);font-weight:600}
+details.how ol{margin:8px 0;padding-left:18px}
+details.how li{margin:6px 0}
+details.how div+div{margin-top:8px}
+#impResult .card{margin-bottom:14px}
 .th{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .th h3{margin:0;font-size:26px;letter-spacing:-.02em}
 .th .sub{color:var(--muted);font-size:14px}
@@ -214,8 +267,21 @@ details.more .grid{margin-top:12px}
 .ttiles .card .k{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .ttiles .card .v{font:700 26px/1.15 var(--mono);margin-top:6px;white-space:nowrap}
 .ttiles .card .v small{font:500 13px var(--sans);color:var(--muted);margin-left:4px}
+.fshare{margin-bottom:10px}
+.fshare .k{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.fshare .k span{font-weight:400;text-transform:none;letter-spacing:0;margin-left:6px}
+.fshare .fs{display:flex;flex-wrap:wrap;gap:4px 30px;margin-top:6px;align-items:baseline}
+.fshare .fs b{font:700 26px/1.15 var(--mono);white-space:nowrap}
+.fshare .fs small{font:500 13px var(--sans);color:var(--muted);margin-left:8px;white-space:nowrap}
+.fshare .fbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin-top:10px}
+.fshare .fbar i{display:block;height:100%}
+.fshare .fbar i.f-petrol{background:var(--petrol)}
+.fshare .fbar i.f-cng{background:var(--cng)}
 .chart{position:relative;margin-top:6px}
 .chart canvas{display:block;width:100%;height:120px;cursor:crosshair}
+.panel h3.wrap{flex-wrap:wrap}
+.zoom{display:flex;gap:6px;align-items:center}
+.zoom .btn{width:34px;height:30px;padding:0;justify-content:center;font:600 16px var(--mono)}
 .chart .ch{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-top:12px}
 .chart .ch span{font:600 13px var(--mono);color:var(--ink-2)}
 .bars .row{display:grid;grid-template-columns:120px 1fr 64px;gap:10px;align-items:center;padding:5px 0;font-size:13px}
@@ -304,6 +370,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
     <button data-tab="trip">Mileage &amp; trip</button>
     <button data-tab="history">Past trips<span class="ct" id="ctTrips"></span></button>
     <button data-tab="health">Health check<span class="ct" id="ctHealth"></span></button>
+    <button data-tab="check"><span id="tabCheckName">Tune-up check</span><span class="ct" id="ctCheck"></span></button>
     <button data-tab="car">My car</button>
     <button data-tab="decode">Hidden <span class="mk">Hyundai</span> data<span class="ct" id="ctDecode"></span></button>
     <button data-tab="hood">Under the hood</button>
@@ -329,7 +396,26 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
 
   <!-- PAST TRIPS -->
   <section class="pane" id="pane-history">
-    <div class="hist"><div id="tripList"></div><div id="tripDetail"><div class="card panel empty">Pick a trip.</div></div></div>
+    <div class="hist"><div>
+      <div class="card panel imp">
+        <h3>Recorded on your phone? <button class="i" data-info="phoneimport"></button></h3>
+        <div class="hint">Log the drive with a phone OBD app and bring the file in here. It is reviewed like any other trip.</div>
+        <button class="btn primary" id="impPick">Choose recording files</button>
+        <input type="file" id="impFile" accept=".csv,.txt,text/csv,text/plain" multiple hidden>
+        <div id="impQueue"></div>
+        <details class="how"><summary>How to record on the phone</summary>
+          <ol>
+            <li>Install <b>Car Scanner ELM OBD2</b> (Android or iPhone) and connect it to the adapter. The adapter talks to one device at a time: the phone or the laptop.</li>
+            <li>The app records only what is on its screen. Put these on one dashboard page: Engine RPM, Vehicle speed, Engine coolant temperature, Calculated engine load, Intake manifold absolute pressure, Intake air temperature, Timing advance, Short term fuel trim (bank 1), Long term fuel trim (bank 1), Oxygen sensor 1 voltage (bank 1), Throttle position.</li>
+            <li>Check that <b>Data recording</b> is switched on, keep that page open while you drive, and tap <b>Disconnect</b> at the end. That saves the file.</li>
+            <li>In <b>Data recording</b>, share the file as <b>CSV #1 (vertical)</b> and get it onto this laptop. Keep the name the app gives it: the name holds the date and time.</li>
+          </ol>
+          <div><b>Nothing to choose:</b> on an iPhone, <b>OBD2 Logger</b> (free) logs every sensor the car has by itself. Add the car with the Generic OBD2 profile, press Start logging, press Stop at the end, then tap the session to share its CSV. It needs a Bluetooth LE adapter, and each sensor is read only once every few seconds.</div>
+          <div>Logs from Torque Pro (Android) are read too. A phone app can't know whether the car was on petrol or CNG, so you say which when you import. To compare the two, record one file on petrol and one on CNG in the same outing and import both together.</div>
+        </details>
+      </div>
+      <div id="tripList"></div></div>
+      <div><div id="impResult"></div><div id="tripDetail"><div class="card panel empty">Pick a trip.</div></div></div></div>
   </section>
 
   <!-- HEALTH -->
@@ -345,6 +431,26 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
     <div class="card panel" style="margin-top:14px"><h3>The engine's secret lab report <button class="i" data-info="mode06"></button></h3><div class="list" id="m06List"></div></div>
     <div class="card panel" style="margin-top:14px"><h3>Other systems <button class="i" data-info="moduleFaults"></button></h3><div class="list" id="modFaults"></div></div>
     <div class="card panel" id="freezePanel" style="margin-top:14px;display:none"><h3>Snapshot when the fault happened <button class="i" data-info="freeze"></button></h3><div class="list" id="freezeList"></div></div>
+  </section>
+
+  <!-- ENGINE CHECK-UP -->
+  <section class="pane" id="pane-check">
+    <div class="toolbar"><span class="hint" id="checkScope"></span></div>
+    <div class="card panel" id="fuelPanel" style="margin-bottom:14px" hidden>
+      <h3>Which fuel is the car on right now? <button class="i" data-info="fuelmode"></button></h3>
+      <div class="fuelbar"><div class="subnav" id="fuelSel"><button data-mode="petrol">Petrol</button><button data-mode="cng">CNG</button><button data-mode="">Not sure</button></div><span class="hint" id="fuelHint"></span></div>
+      <div class="hint" id="fuelData" style="margin-top:10px"></div>
+    </div>
+    <div class="card verdict" id="checkVerdict"></div>
+    <div class="card panel" style="margin-top:14px">
+      <h3><span id="timingTitle">Spark timing</span> <button class="i" data-info="advancer"></button><span class="spacer"></span><span id="timingBadge"></span></h3>
+      <div class="stats" id="timingStats"></div>
+      <div id="advBox"></div>
+      <div id="timingBody"></div>
+    </div>
+    <h2 class="grp" style="margin-top:26px">What can pull performance down</h2>
+    <div class="cols" id="checkCards"></div>
+    <p class="hint" style="margin-top:14px;max-width:900px">The limits used here (fuel correction within 10%, idle wandering under 30 rpm and so on) are general rules for small petrol engines, not <span class="mk">Hyundai</span>'s own figures. Treat a flag as a reason to look, not as a diagnosis. Like the rest of the dashboard this only listens: it never changes anything in the car or in a gas kit.</p>
   </section>
 
   <!-- CAR -->
@@ -505,6 +611,9 @@ const INFO = {
   mileage:{t:"Mileage", d:"Kilometres per litre, estimated from how much air the engine breathes (intake pressure × engine speed ÷ air temperature). Petrol engines burn a fixed ratio of air to fuel, so air in tells you fuel used."},
   check:{t:"Check-engine light", d:"The orange engine-shaped light on your dashboard. It turns on when the engine computer has stored a fault that affects emissions."},
   stored:{t:"Confirmed faults", d:"Problems the engine computer has seen more than once and stored."},
+  phoneimport:{t:"Trips recorded on a phone", d:"When the laptop stays at home, a phone OBD app can log the drive to a file. The dashboard reads that file and puts every reading through the same trip computer and engine check-up as a live drive: distance, fuel, charts, mixture, oxygen sensor, idle and spark timing. Two things only this dashboard reads, so an imported trip does not have them: misfire counters and fault codes. Files recorded within half an hour of each other become one trip, which is how a petrol stretch and a CNG stretch are compared."},
+  fuelmode:{t:"Marking the fuel", d:"A CNG kit sits between the engine computer and the injectors, so the car itself never knows which fuel it is burning, and no OBD reader can find out either. Tap the fuel your gas switch shows each time it changes. The dashboard then keeps petrol and CNG apart, which is what tells you whether a problem belongs to the engine or to the gas kit. The mark clears when the engine is restarted, because the kit starts on petrol again."},
+  advancer:{t:"Spark timing and the CKP advancer", d:"Gas burns more slowly than petrol, so its spark should come a little earlier. A CKP advancer sits in the crank sensor's wire and passes the signal on early: the engine computer fires at its usual moment by its own clock, which is now a few degrees early in reality. Because this happens before the engine computer, the computer's own timing number does not include it."},
   pending:{t:"Developing faults", d:"Problems seen once in this or the last drive. If they happen again, they become confirmed."},
   permanent:{t:"Permanent faults", d:"Faults that can't be erased with a scan tool. They clear themselves only after the car proves the repair worked."},
 };
@@ -944,6 +1053,90 @@ function renderCyls(el, s){
   }).join("");
 }
 
+// ------------------------------------------------------------------ engine check-up (CNG check)
+const BADGE = {good:["", "Looks fine"], watch:["warn", "Keep an eye on it"], bad:["solid", "Needs attention"], wait:["dim", "Collecting"], na:["dim", "Not available"], info:["", "Noted"]};
+const stateBadge = (c) => { const b = BADGE[c.state] || BADGE.wait; return `<span class="badge ${b[0]}">${esc(c.badge || b[1])}</span>`; };
+const ICO = {
+  good:'<svg width="36" height="36" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bad:'<svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 6v8M12 17.5v.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  wait:'<svg width="34" height="34" viewBox="0 0 24 24"><path d="M6.5 12h.01M12 12h.01M17.5 12h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+};
+function setHtml(el, html){ if (el._h !== html){ el._h = html; el.innerHTML = html; } }      // redraw only when something changed
+function trimMeter(v){
+  if (v == null) return "";
+  const w = Math.min(Math.abs(v), 25) / 25 * 50;
+  return `<div class="trim" title="${v >= 0 ? "adding" : "taking away"} ${Math.abs(v)}% fuel; the shaded middle is the normal 10% either way"><b></b><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${Math.max(w, 2)}%"></i></div>`;
+}
+function segBar(p){ const shade = [22, 50, 100]; return `<div class="seg" title="lean · in between · rich">${p.map((x, i) => `<i style="flex:${Math.max(x, 0.001)};background:color-mix(in srgb,var(--ink) ${shade[i]}%,transparent)"></i>`).join("")}</div>`; }
+const fuelCls = (name) => /^petrol$/i.test(name || "") ? "f-petrol" : /^cng$/i.test(name || "") ? "f-cng" : "";
+const fuelWord = (mode) => mode === "cng" ? '<span class="f-cng">CNG</span>' : mode === "petrol" ? '<span class="f-petrol">petrol</span>' : "";
+function checkCard(c){
+  const cell = (r, i) => `${esc(r.vals[i])}${r.trim ? trimMeter(r.trim[i]) : ""}${r.seg && i === 0 ? segBar(r.seg) : ""}`;
+  const rows = c.rows.length ? `<div class="scroll"><table>${c.cols.length > 1 || fuelCls(c.cols[0]) ? `<tr><th></th>${c.cols.map(x => `<th class="${fuelCls(x)}">${esc(x)}</th>`).join("")}</tr>` : ""}${c.rows.map(r => `<tr><td>${esc(r.k)}</td>${r.vals.map((x, i) => `<td class="${/^[\d+−±—]/.test(x) ? "mono" : ""} ${fuelCls(c.cols[i])}">${cell(r, i)}</td>`).join("")}</tr>`).join("")}</table></div>` : "";
+  return `<div class="card panel chk"><h3>${esc(c.title)}<span class="spacer"></span>${stateBadge(c)}</h3><div class="head">${esc(c.head || "")}</div><div class="hint">${esc(c.detail || "")}</div>${rows}${c.next ? `<div class="next"><b>What to do.</b> ${esc(c.next)}</div>` : ""}</div>`;
+}
+const degFmt = (v, sign) => v == null ? "—" : (v < 0 ? "−" : sign && v > 0 ? "+" : "") + Math.abs(v).toFixed(1) + "°";
+function timingTable(t, bifuel){
+  const rows = t.rows || [];
+  if (bifuel) return `<table><tr><th>Same driving on both fuels</th><th class="f-petrol">Petrol</th><th class="f-cng">CNG</th><th>Difference on CNG</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td><td class="mono f-petrol">${degFmt(r.petrol)}</td><td class="mono f-cng">${degFmt(r.cng)}</td><td class="mono">${r.diff == null ? "—" : `<b>${degFmt(r.diff, true)}</b>`}</td></tr>`).join("")}</table>`;
+  return `<table><tr><th></th><th>Average spark timing</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td><td class="mono">${degFmt(r.all)}</td></tr>`).join("")}</table>`;
+}
+const timingCard = (t) => t && t.state ? checkCard({title:"Spark timing, petrol against CNG", state:t.state, badge:t.badge || (t.state === "good" ? "No sign of knock" : null), head:t.head, detail:t.detail,
+  cols:["Petrol", "CNG", "Difference"], rows:t.rows.map(r => ({k:r.label, vals:[degFmt(r.petrol), degFmt(r.cng), degFmt(r.diff, true)]}))}) : "";
+const checkFlags = (k) => k ? k.checks.filter(c => (c.state === "watch" || c.state === "bad") && !c.echo).length + (k.timing && k.timing.state === "watch" ? 1 : 0) : 0;
+document.querySelectorAll("#fuelSel button").forEach(b => b.onclick = async () => { await fetch("/api/fuel?mode=" + encodeURIComponent(b.dataset.mode), {method:"POST"}); });
+let advInput = null;
+function renderAdvancer(k){
+  const box = $("advBox");
+  if (!k.bifuel){ setHtml(box, ""); return; }
+  if (document.activeElement && document.activeElement.id === "advDeg") return;       // don't redraw while typing
+  const key = "adv:" + k.advancer_deg;
+  if (box._h === key) return;
+  box._h = key; advInput = null;
+  box.innerHTML = `<div class="li" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:10px 0 4px"><div><div class="name">The advancer's own setting</div><div class="sub" id="advMsg">Read it off the advancer's switches or label, or ask the installer. Most are set between 6° and 15°.</div></div>
+    <div style="display:flex;gap:8px;align-items:center"><input class="search" id="advDeg" type="number" step="0.5" min="0" max="30" placeholder="degrees" style="width:110px" value="${k.advancer_deg == null ? "" : esc(k.advancer_deg)}"><button class="btn" id="advSave">Save</button></div></div>`;
+  $("advSave").onclick = async () => {
+    const v = $("advDeg").value.trim();
+    if (v !== "" && !(parseFloat(v) >= 0 && parseFloat(v) <= 30)){ $("advMsg").textContent = "Enter the degrees, between 0 and 30, or leave it empty if you don't know."; return; }
+    $("advDeg").blur();
+    await fetch("/api/advancer?deg=" + encodeURIComponent(v), {method:"POST"});
+  };
+}
+function renderCheck(s, live){
+  const k = s.check, t = s.trip || {}; if (!k) return;
+  const now = Date.now() / 1000;
+  $("checkScope").textContent = t.ended ? `This is the check-up of the trip that ended ${ago(t.ended)}. Press Start trip to check again.` : t.active ? `Checking this trip, running for ${dur(now - t.started)}.` : `Checking since the dashboard started ${ago(t.started)}. Start trip begins a fresh check-up and saves it with the trip.`;
+  $("fuelPanel").hidden = !k.bifuel;
+  if (k.bifuel){
+    document.querySelectorAll("#fuelSel button").forEach(b => b.classList.toggle("on", b.dataset.mode === (k.fuel_mode || "")));
+    setHtml($("fuelHint"), k.settling ? "Switched just now: the next 10 seconds are left out while the engine settles."
+      : k.fuel_mode ? `Marked as ${fuelWord(k.fuel_mode)}${k.fuel_since ? " " + esc(ago(k.fuel_since)) : ""}. Tap again whenever the gas switch changes.`
+      : "Not marked, so both fuels are counted together. Tap the fuel your gas switch shows.");
+    const tot = (m) => k.seconds[m].idle + k.seconds[m].cruise + k.seconds[m].pull;
+    setHtml($("fuelData"), `Collected with the engine warm: ${fuelWord("petrol")} ${esc(dur(tot("petrol")))} · ${fuelWord("cng")} ${esc(dur(tot("cng")))} · not marked ${esc(dur(tot("unmarked")))}`);
+  }
+  const v = k.verdict, flagged = v.state === "watch" || v.state === "bad";
+  $("checkVerdict").className = "card verdict" + (flagged ? " bad" : "");
+  setHtml($("checkVerdict"), `<div class="big">${flagged ? ICO.bad : v.state === "good" ? ICO.good : ICO.wait}</div><div><h3>${esc(v.title)}</h3><p>${esc(v.text)}</p></div>`);
+  // spark timing: the live number comes straight from the car, the comparison from the check-up
+  const tm = k.timing, ta = live.TIMING_ADVANCE, deg = ta && now - (ta.t || 0) < 20 ? ta.value : null, adv = k.advancer_deg;
+  const stat = (label, val, unit, sub) => `<div class="stat"><div class="k">${label}</div><div class="v">${val}<small>${unit}</small></div><div class="s">${sub}</div></div>`;
+  $("timingTitle").textContent = k.bifuel ? "Spark timing and the CKP advancer" : "Spark timing";
+  let stats = stat("Engine computer asks for", degFmt(deg), deg == null ? "" : "before top", "its own spark timing, right now");
+  if (k.bifuel){
+    const real = deg != null && adv != null && k.fuel_mode === "cng" ? deg + adv : null;
+    stats += stat("Advancer adds", adv == null ? "?" : "+" + adv + "°", "", adv == null ? "its setting hasn't been entered" : "the setting you entered, not a measurement");
+    stats += stat("Real spark on CNG", real == null ? "—" : real.toFixed(1) + "°", real == null ? "" : "before top",
+      real != null ? `${deg.toFixed(1)}° + ${adv}°, if the advancer adds what it is set to` : adv == null ? "needs the advancer's setting" : k.fuel_mode === "cng" ? "waiting for the engine" : "shown while the fuel is marked as CNG");
+  }
+  setHtml($("timingStats"), stats);
+  setHtml($("timingBadge"), k.bifuel && tm.state ? stateBadge({state: tm.state, badge: tm.state === "good" ? "No sign of knock" : null}) : "");
+  renderAdvancer(k);
+  setHtml($("timingBody"), `<div class="scroll chk" style="margin-top:8px">${timingTable(tm, k.bifuel)}</div>` + (k.bifuel ? `<div class="chk" style="margin-top:16px"><div class="head">${esc(tm.head || "")}</div><div class="hint">${esc(tm.detail || "")}</div>
+    <div class="next"><b>Why the advancer's own degrees are not on this page.</b> It works by handing the engine computer a crank signal that arrives early, so the computer fires earlier than it believes. Nothing on the OBD port carries the real figure, in this or any other app. The two ways to get it are the advancer's own switch setting, entered above, and a timing light on the crank pulley at a workshop.</div></div>` : ""));
+  setHtml($("checkCards"), k.checks.map(checkCard).join(""));
+}
+
 // ------------------------------------------------------------------ trip & mileage
 $("tripReset").onclick = async () => { await fetch("/api/trip/reset", {method:"POST"}); };
 $("tripBtn").onclick = async () => {
@@ -986,6 +1179,8 @@ function renderTrip(t){
 
 // ------------------------------------------------------------------ past trips
 let tripIndex = [], tripSel = null, tripDoc = null, hoverIdx = null;
+let chartView = [0, 1], zoomAt = null;      // the part of the trip the charts show, and the spot last pointed at, both as fractions of the trip's length
+const CH_L = 38, CH_R = 6, MIN_VIEW_S = 30;      // chart margins left and right; the shortest stretch + will zoom in to
 const fmtDate = (t) => new Date(t * 1000).toLocaleDateString(undefined, {weekday:"short", day:"numeric", month:"short"});
 const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
 const fmtClock = (t) => new Date(t * 1000).toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit", second:"2-digit"});
@@ -1000,15 +1195,17 @@ function renderTripList(){
   $("tripList").innerHTML = tripIndex.length ? tripIndex.map(x => {
     const s = x.summary || {}, cur = s.currency || "";
     return `<button class="tcard ${x.id === tripSel ? "on" : ""}" data-id="${esc(x.id)}"><div class="d">${fmtDate(x.started)} · ${fmtTime(x.started)}</div>
-      <div class="s">${dur(x.ended - x.started)}${x.highlights && x.highlights.stops != null ? ` · ${x.highlights.stops} stop${x.highlights.stops === 1 ? "" : "s"}` : ""}</div>
-      <div class="m"><span>${(s.distance_km ?? 0).toFixed(1)}<small>km</small></span><span>${s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—"}<small>km/${s.fuel_unit || "L"}</small></span><span>${cur}${Math.round(s.cost || 0)}</span></div></button>`;
-  }).join("") : `<div class="card panel empty">No trips yet. Press <b>Start trip</b> before your next drive and <b>End trip</b> when you park. Each trip is saved here.</div>`;
+      <div class="s">${dur(x.ended - x.started)}${x.highlights && x.highlights.stops != null ? ` · ${x.highlights.stops} stop${x.highlights.stops === 1 ? "" : "s"}` : ""}${s.imported ? " · imported" : ""}</div>
+      <div class="m"><span>${(s.distance_km ?? 0).toFixed(1)}<small>km</small></span><span>${s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—"}<small>km/${s.fuel_unit || "L"}</small></span><span>${s.cost == null ? "—" : cur + Math.round(s.cost)}${s.fuel_part && s.cost != null ? "<small>part</small>" : ""}</span></div></button>`;
+  }).join("") : `<div class="card panel empty">No trips yet. Press <b>Start trip</b> before your next drive and <b>End trip</b> when you park, or import a recording made on your phone. Each trip is saved here.</div>`;
   $("tripList").querySelectorAll(".tcard").forEach(b => b.onclick = () => openTrip(b.dataset.id));
 }
 async function openTrip(id){
   tripSel = id; renderTripList();
   try { tripDoc = await (await fetch("/api/trips/" + encodeURIComponent(id))).json(); } catch(e){ return; }
-  hoverIdx = null; renderTripDetail();
+  const st = tripDoc.series.SHORT_FUEL_TRIM_1, lt = tripDoc.series.LONG_FUEL_TRIM_1;      // trips recorded before the check-up existed have neither
+  if (st && st.some(x => x != null)) tripDoc.series.TRIM = st.map((x, i) => x == null ? null : +(x + ((lt && lt[i]) || 0)).toFixed(1));
+  hoverIdx = null; chartView = [0, 1]; zoomAt = null; renderTripDetail();
   const hf = parseFloat(new URLSearchParams(location.hash.slice(1)).get("hover"));     // deep link: #tab=history&hover=0.45
   if (hf >= 0 && hf <= 1){ hoverIdx = Math.round(hf * (tripDoc.series.t.length - 1)); requestAnimationFrame(() => requestAnimationFrame(drawTripCharts)); }
 }
@@ -1019,6 +1216,7 @@ const CHARTS = [
   {k:"ENGINE_LOAD", label:"Engine effort", unit:"%", d:0},
   {k:"THROTTLE_POS", label:"Throttle opening", unit:"%", d:0},
   {k:"TIMING_ADVANCE", label:"Spark timing", unit:"°", d:1},
+  {k:"TRIM", label:"Fuel correction (instant + learned)", unit:"%", d:1},
 ];
 function renderTripDetail(){
   const d = tripDoc; if (!d) return;
@@ -1027,7 +1225,8 @@ function renderTripDetail(){
   CHARTS.find(c => c.k === "LPH").unit = fu + "/h";
   const rel = (t) => t == null ? "" : `at ${fmtElapsed(t - t0)} into the trip · ${fmtClock(t)}`;
   const tile = (k, v, u) => `<div class="card"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`;
-  const bars = (title, list) => { const mx = Math.max(1, ...list.map(b => b.seconds)); return `<div class="card panel"><h3>${title}</h3><div class="bars">${list.map(b => `<div class="row"><span>${esc(b.label)}</span><div class="bar"><i style="width:${b.seconds / mx * 100}%"></i></div><span>${dur(b.seconds)}</span></div>`).join("")}</div></div>`; };
+  const part = s.fuel_part ? ` · ${s.fuel_part.km.toFixed(1)} km only` : "";      // fuel was recorded for part of the drive: say so on the tiles it affects
+  const bars =(title, list) => { const mx = Math.max(1, ...list.map(b => b.seconds)); return `<div class="card panel"><h3>${title}</h3><div class="bars">${list.map(b => `<div class="row"><span>${esc(b.label)}</span><div class="bar"><i style="width:${b.seconds / mx * 100}%"></i></div><span>${dur(b.seconds)}</span></div>`).join("")}</div></div>`; };
   const hl = [
     h.top_speed && ["Top speed", `${Math.round(h.top_speed.value)} km/h`, rel(h.top_speed.at)],
     h.hardest_accel && h.hardest_accel.at && ["Hardest acceleration", `+${h.hardest_accel.value} km/h per sec`, rel(h.hardest_accel.at)],
@@ -1036,41 +1235,115 @@ function renderTripDetail(){
     h.longest_stop && h.longest_stop.value > 0 && ["Longest stop, engine running", dur(h.longest_stop.value), rel(h.longest_stop.at)],
     h.stops != null && ["Stop-and-go", `${h.stops} full stop${h.stops === 1 ? "" : "s"}`, ""],
   ].filter(Boolean);
-  $("tripDetail").innerHTML = `<div class="th"><div><h3>${fmtDate(d.started)}, ${fmtTime(d.started)}</h3><div class="sub">${dur(d.ended - d.started)} · ${fmtTime(d.started)} to ${fmtTime(d.ended)}</div></div></div>
-    <div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile("Fuel", s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l < 1 ? smallUnit(fu) : fu)}${tile("Cost", cur + (s.cost != null ? Math.round(s.cost) : "—"), "")}${tile("Mileage", s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/" + fu)}
+  $("tripDetail").innerHTML = `<div class="th"><div><h3>${fmtDate(d.started)}, ${fmtTime(d.started)}</h3><div class="sub">${dur(d.ended - d.started)} · ${fmtTime(d.started)} to ${fmtTime(d.ended)}${s.imported ? ` · imported from ${esc(s.imported.app)}${(s.imported.fuel || []).length ? ", marked " + s.imported.fuel.map(fuelWord).join(" and ") : ""}` : ""}</div></div></div>
+    ${fuelShareCard(d)}<div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile((/^petrol$/i.test(s.fuel_name || "petrol") ? "Fuel" : esc(s.fuel_name) + " used") + part, s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l != null && s.fuel_l < 1 ? smallUnit(fu) : fu)}${tile("Cost" + part, s.cost != null ? cur + Math.round(s.cost) : "—", "")}${tile("Mileage" + part, s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/" + fu)}
       ${tile("Top speed", Math.round(s.max_speed || 0), "km/h")}${tile("Highest rpm", Math.round(s.max_rpm || 0).toLocaleString(), "")}${tile("Standing still", dur(s.idle_s || 0), "")}${tile("Moving", dur(s.moving_s || 0), "")}</div>
-    <div class="card panel" style="margin-top:12px"><h3>The drive, second by second <span class="sub">hover or drag across any chart</span></h3><div id="charts">${CHARTS.map(c => `<div class="chart"><div class="ch">${c.label}<span data-read="${c.k}"></span></div><canvas data-k="${c.k}"></canvas></div>`).join("")}<div class="hint" id="chartTime" style="margin-top:8px"></div></div></div>
+    ${s.fuel_part ? `<p class="hint" style="margin-top:10px">Fuel was recorded for ${dur(s.fuel_part.s)} of the ${dur(s.fuel_part.of_s)} the engine ran. Fuel, cost and mileage are for those ${s.fuel_part.km.toFixed(1)} km, not for the whole ${(s.distance_km ?? 0).toFixed(1)} km${s.avg_kmpl ? `. At the same mileage the whole drive would take about ${(s.distance_km / s.avg_kmpl).toFixed(2)} ${fu}${s.price ? ` (${cur}${Math.round(s.distance_km / s.avg_kmpl * s.price)})` : ""}` : ""}.</p>` : ""}
+    <div class="card panel" style="margin-top:12px"><h3 class="wrap">The drive, second by second <span class="sub">hover or drag across any chart; + zooms in where you last pointed</span><span class="spacer"></span><span class="zoom"><button class="btn" id="zLeft" title="Earlier" aria-label="Show earlier" hidden>←</button><button class="btn" id="zRight" title="Later" aria-label="Show later" hidden>→</button><button class="btn" id="zOut" title="Zoom out" aria-label="Zoom out">−</button><button class="btn" id="zIn" title="Zoom in" aria-label="Zoom in">+</button></span></h3>${bothFuels(d) ? `<div class="hint fuelkey">The line under each chart shows the fuel marked at that moment:<i class="f-petrol"></i>petrol<i class="f-cng"></i>CNG</div>` : ""}<div id="charts">${CHARTS.filter(c => (d.series[c.k] || []).some(x => x != null)).map(c => `<div class="chart"><div class="ch">${c.label}<span data-read="${c.k}"></span></div><canvas data-k="${c.k}"></canvas></div>`).join("")}<div class="hint" id="chartTime" style="margin-top:8px"></div></div></div>
     <div class="cols" style="margin-top:12px"><div class="card panel"><h3>Highlights</h3><div class="list">${hl.map(x => `<div class="li"><div><div class="name">${esc(x[0])}</div>${x[2] ? `<div class="sub">${esc(x[2])}</div>` : ""}</div><span class="mono">${esc(x[1])}</span></div>`).join("")}</div></div>
       ${h.speed_bands ? bars("Time at each speed", h.speed_bands) : ""}</div>
-    ${h.rpm_bands ? `<div style="margin-top:12px">${bars("Time at each engine speed", h.rpm_bands)}</div>` : ""}`;
+    ${h.rpm_bands ? `<div style="margin-top:12px">${bars("Time at each engine speed", h.rpm_bands)}</div>` : ""}
+    ${d.checkup ? `<h2 class="grp" style="margin-top:26px">Engine check-up on this trip</h2><div class="card panel chk"><div class="head">${esc(d.checkup.verdict.title)}</div><div class="hint">${esc(d.checkup.verdict.text)}</div></div>
+      <div class="cols" style="margin-top:12px">${timingCard(d.checkup.timing)}${d.checkup.checks.map(checkCard).join("")}</div>` : ""}`;
   drawTripCharts();
   requestAnimationFrame(() => requestAnimationFrame(drawTripCharts));     // again once layout has settled
   document.querySelectorAll("#charts canvas").forEach(cv => {
-    const move = (e) => { const r = cv.getBoundingClientRect(), x = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width; const t = d.series.t; hoverIdx = Math.max(0, Math.min(t.length - 1, Math.round(x * (t.length - 1)))); drawTripCharts(); };
+    const move = (e) => {      // the reading nearest in time to where the pointer is
+      const r = cv.getBoundingClientRect(), t = d.series.t, x = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left - CH_L) / (r.width - CH_L - CH_R);
+      zoomAt = chartView[0] + Math.min(1, Math.max(0, x)) * (chartView[1] - chartView[0]);
+      hoverIdx = nearestIdx(t, t[0] + zoomAt * (t[t.length - 1] - t[0])); drawTripCharts();
+    };
     cv.onmousemove = move; cv.ontouchmove = move; cv.onmouseleave = () => { hoverIdx = null; drawTripCharts(); };
   });
+  $("zIn").onclick = () => zoomCharts(0.5); $("zOut").onclick = () => zoomCharts(2);
+  $("zLeft").onclick = () => panCharts(-1); $("zRight").onclick = () => panCharts(1);
+  syncZoomButtons();
+}
+// The fuel is drawn on a trip only when the recording itself holds a change from one fuel to the other. One fuel marked for a whole
+// trip is the driver's word for it, not something the readings show (a retrofit CNG kit is invisible to the engine computer).
+function bothFuels(d){ const fm = (d && d.series && d.series.FUEL_MODE) || []; return fm.includes(1) && fm.includes(2); }
+function fuelShare(d){      // how the trip's time and distance divide between the fuels marked: [not marked, petrol, CNG]
+  const t = d.series.t || [], fm = d.series.FUEL_MODE || [], sp = d.series.SPEED || [], s = [0, 0, 0], km = [0, 0, 0];
+  for (let i = 0; i + 1 < t.length; i++){
+    const dt = t[i + 1] - t[i]; if (!(dt > 0) || dt > 30) continue;      // a break in the recording belongs to neither fuel
+    const m = fm[i] === 1 || fm[i] === 2 ? fm[i] : 0; s[m] += dt; km[m] += (sp[i] || 0) * dt / 3600;
+  }
+  return {s, km};
+}
+function fuelShareCard(d){      // the share of the trip on petrol and on CNG, for a trip that holds both
+  const {s, km} = fuelShare(d), all = s[0] + s[1] + s[2], kmAll = km[0] + km[1] + km[2], sm = d.summary || {}, dist = sm.distance_km;
+  if (!bothFuels(d) || !s[1] || !s[2]) return "";
+  const raw = s.map(x => x / all * 100), pc = raw.map(Math.floor);      // whole percents that add up to 100
+  raw.map((x, i) => [x - pc[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - pc[0] - pc[1] - pc[2]).forEach(([, i]) => pc[i]++);
+  const pct = (m) => s[m] > 0 && pc[m] === 0 ? "under 1%" : pc[m] === 100 && s[m] < all ? "over 99%" : pc[m] + "%";
+  const one = (m, cls, name) => `<span><b class="${cls}">${name} ${pct(m)}</b>${s[m] > 0 ? `<small>${dur(s[m])}${kmAll > 0 && dist != null ? ` · ${(dist * km[m] / kmAll).toFixed(1)} km` : ""}</small>` : ""}</span>`;
+  const counted = /^cng$/i.test(sm.fuel_name || "") ? 2 : /^petrol$/i.test(sm.fuel_name || "petrol") ? 1 : 0, other = counted === 2 ? s[1] : counted === 1 ? s[2] : 0;
+  return `<div class="card fshare"><div class="k">Petrol and CNG on this trip<span>share of the time, from the fuel marked</span></div>
+    <div class="fs">${one(1, "f-petrol", "Petrol")}${one(2, "f-cng", "CNG")}${s[0] / all >= 0.005 ? one(0, "", "Not marked") : ""}</div>
+    <div class="fbar"><i class="f-petrol" style="width:${raw[1]}%"></i><i class="f-cng" style="width:${raw[2]}%"></i></div>
+    ${other > 0 ? `<div class="hint" style="margin-top:8px">The fuel, cost and mileage below are worked out as if the whole trip ran on ${esc(sm.fuel_name || "petrol")}.</div>` : ""}</div>`;
+}
+function nearestIdx(t, x){ let lo = 0, hi = t.length - 1; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (t[m] < x) lo = m; else hi = m; } return x - t[lo] <= t[hi] - x ? lo : hi; }
+function tripSpan(){ const t = tripDoc.series.t; return t.length > 1 ? t[t.length - 1] - t[0] : 0; }
+function setChartView(a, b){
+  const span = Math.min(1, Math.max(b - a, MIN_VIEW_S / Math.max(tripSpan(), MIN_VIEW_S)));
+  a = Math.min(Math.max(a, 0), 1 - span);
+  chartView = span > 0.999 ? [0, 1] : [a, a + span];
+  hoverIdx = null; drawTripCharts(); syncZoomButtons();
+}
+function zoomCharts(k){      // k below 1 zooms in, above 1 out, keeping the spot last pointed at where it is (the middle if it is off screen)
+  const [a, b] = chartView, f = zoomAt != null && zoomAt >= a && zoomAt <= b ? zoomAt : (a + b) / 2, a2 = f - (f - a) * k;
+  setChartView(a2, a2 + (b - a) * k);
+}
+function panCharts(dir){ const [a, b] = chartView, s = (b - a) / 2 * dir; setChartView(a + s, b + s); }
+function syncZoomButtons(){
+  const [a, b] = chartView, zoomed = b - a < 0.999;
+  $("zOut").disabled = !zoomed; $("zIn").disabled = (b - a) * tripSpan() <= MIN_VIEW_S * 1.01;
+  $("zLeft").hidden = $("zRight").hidden = !zoomed; $("zLeft").disabled = a <= 1e-9; $("zRight").disabled = b >= 1 - 1e-9;
 }
 function drawTripCharts(){
   const d = tripDoc; if (!d) return;
   const t = d.series.t, ink = cssv("--ink"), line = cssv("--line"), muted = cssv("--muted"), fill = cssv("--fill");
+  const fm = bothFuels(d) ? d.series.FUEL_MODE : null, petrolC = cssv("--petrol"), cngC = cssv("--cng");
+  const tot = t.length > 1 ? t[t.length - 1] - t[0] : 0, zoomed = chartView[1] - chartView[0] < 0.999;
+  const v0 = t[0] + chartView[0] * tot, v1 = t[0] + chartView[1] * tot, span = v1 - v0;      // the stretch on screen, in the trip's own clock
+  let i0 = 0, i1 = t.length - 1; while (i0 < i1 && t[i0 + 1] < v0) i0++; while (i1 > i0 && t[i1 - 1] > v1) i1--;      // the readings in it, with one either side
   for (const cv of document.querySelectorAll("#charts canvas")){
     const k = cv.dataset.k, v = d.series[k] || [], c = CHARTS.find(x => x.k === k);
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const vals = v.filter(x => x != null); if (!vals.length || t.length < 2) continue;
-    let lo = Math.min(0, ...vals), hi = Math.max(...vals); if (hi - lo < 1e-6) hi = lo + 1;
-    const L = 38, R = 6, T = 6, B = 16, X = (i) => L + (t[i] - t[0]) / (t[t.length - 1] - t[0]) * (w - L - R), Y = (y) => T + (1 - (y - lo) / (hi - lo)) * (h - T - B);
+    const near = zoomed ? v.slice(i0, i1 + 1).filter(x => x != null) : vals, seen = near.length ? near : vals;      // zoomed in, the scale fits what is on screen
+    let lo = Math.min(0, ...seen), hi = Math.max(...seen); if (hi - lo < 1e-6) hi = lo + 1;
+    const L = CH_L, R = CH_R, T = 6, B = 16, X = (i) => L + (t[i] - v0) / span * (w - L - R), Y = (y) => T + (1 - (y - lo) / (hi - lo)) * (h - T - B);
     g.font = "10px ui-monospace, SF Mono, monospace"; g.fillStyle = muted; g.strokeStyle = line; g.lineWidth = 1;
-    for (const f of [0, .5, 1]){ const y = lo + (hi - lo) * f; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.fillText(Math.round(y).toLocaleString(), 2, Y(y) + 3); }
-    const tot = t[t.length - 1] - t[0], step = tot > 1800 ? 600 : tot > 600 ? 300 : 120;
-    for (let s2 = 0; s2 <= tot; s2 += step){ const x = L + s2 / tot * (w - L - R); g.fillText(`${Math.round(s2 / 60)}m`, x - 6, h - 3); }
-    g.beginPath(); let started = false;
-    for (let i = 0; i < t.length; i++){ if (v[i] == null) continue; const x = X(i), y = Y(v[i]); started ? g.lineTo(x, y) : g.moveTo(x, y); started = true; }
-    g.strokeStyle = ink; g.lineWidth = 1.4; g.lineJoin = "round"; g.stroke();
-    g.lineTo(X(t.length - 1), Y(lo)); g.lineTo(X(0), Y(lo)); g.closePath(); g.fillStyle = fill; g.fill();
+    for (const f of [0, .5, 1]){ const y = lo + (hi - lo) * f; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.fillText(hi - lo >= 10 ? Math.round(y).toLocaleString() : String(+y.toFixed(1)), 2, Y(y) + 3); }      // a small scale keeps one decimal, or 0.5 would read as 1
+    const step = !zoomed ? (tot > 1800 ? 600 : tot > 600 ? 300 : 120) : ([600, 300, 120, 60, 30, 10].find(s => span / s >= 3) || 5);
+    for (let s2 = Math.ceil((v0 - t[0] - 1e-6) / step) * step; s2 <= v1 - t[0] + 1e-6; s2 += step){      // minutes into the trip; minutes:seconds once zoomed in closer than a minute
+      const x = L + (s2 - (v0 - t[0])) / span * (w - L - R), lab = step >= 60 ? `${Math.round(s2 / 60)}m` : fmtElapsed(s2), tw = g.measureText(lab).width;
+      g.fillText(lab, Math.min(x - (step >= 60 ? 6 : tw / 2), w - tw), h - 3);
+    }
+    const runs = []; let run = null;      // a stretch with no reading is left empty, not bridged with a straight line
+    for (let i = 0; i < t.length; i++){ if (v[i] == null || (run && t[i] - t[i - 1] > 30)) run = null; if (v[i] == null) continue; if (!run) runs.push(run = []); run.push(i); }
+    g.save(); g.beginPath(); g.rect(L, 0, w - L - R, h); g.clip();      // nothing is drawn outside the stretch on screen
+    g.strokeStyle = ink; g.lineWidth = 1.4; g.lineJoin = "round"; g.fillStyle = fill;
+    for (const r of runs){
+      if (t[r[r.length - 1]] < v0 || t[r[0]] > v1) continue;
+      g.beginPath(); r.forEach((i, n) => n ? g.lineTo(X(i), Y(v[i])) : g.moveTo(X(i), Y(v[i]))); g.stroke();
+      g.lineTo(X(r[r.length - 1]), Y(lo)); g.lineTo(X(r[0]), Y(lo)); g.closePath(); g.fill();
+    }
+    for (let i = 0, a = 0; fm && i < t.length; i++){      // the fuel marked, as a line along the foot of the chart: petrol blue, CNG green
+      if (i + 1 < t.length && fm[i + 1] === fm[a] && t[i + 1] - t[i] <= 30) continue;
+      if (fm[a]){ g.fillStyle = fm[a] === 1 ? petrolC : cngC; g.fillRect(X(a), h - B, Math.max(X(i) - X(a), 2), 3); }
+      a = i + 1;
+    }
+    g.restore();
+    const ends = [X(0), ...runs.flatMap(r => [X(r[0]), X(r[r.length - 1])]), X(t.length - 1)].map(x => Math.min(Math.max(x, L), w - R));      // a wide empty stretch says what it is
+    g.fillStyle = muted; g.font = "11px ui-monospace, SF Mono, monospace";
+    for (let n = 0; n < ends.length; n += 2){ const lab = "not recorded", tw = g.measureText(lab).width; if (ends[n + 1] - ends[n] > tw + 30) g.fillText(lab, (ends[n] + ends[n + 1] - tw) / 2, T + (h - T - B) / 2 + 4); }
     const rd = document.querySelector(`[data-read="${k}"]`);
-    if (hoverIdx != null){
+    if (hoverIdx != null && t[hoverIdx] >= v0 - 1e-6 && t[hoverIdx] <= v1 + 1e-6){
       const x = X(hoverIdx); g.strokeStyle = ink; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); g.setLineDash([]);
       if (v[hoverIdx] != null){ g.fillStyle = ink; g.beginPath(); g.arc(x, Y(v[hoverIdx]), 3.5, 0, Math.PI * 2); g.fill(); }
       // time label riding on the crosshair: elapsed m:ss · clock time with seconds
@@ -1080,10 +1353,55 @@ function drawTripCharts(){
       g.fillStyle = ink; g.beginPath(); g.roundRect ? g.roundRect(bx, T, tw, 18, 5) : g.rect(bx, T, tw, 18); g.fill();
       g.fillStyle = cssv("--bg"); g.fillText(lab, bx + 6, T + 13);
       rd.textContent = v[hoverIdx] == null ? "—" : `${Number(v[hoverIdx]).toFixed(c.d)} ${c.unit}`;
-    } else rd.textContent = `max ${Math.max(...vals).toFixed(c.d)} ${c.unit}`;
+    } else rd.textContent = `max ${Math.max(...seen).toFixed(c.d)} ${c.unit}`;
   }
-  $("chartTime").textContent = hoverIdx != null ? `${fmtElapsed(t[hoverIdx] - t[0])} into the trip (minutes:seconds) · clock time ${fmtClock(t[hoverIdx])}` : "Hover over a chart to see the exact second.";
+  $("chartTime").innerHTML = hoverIdx != null ? `${fmtElapsed(t[hoverIdx] - t[0])} into the trip (minutes:seconds) · clock time ${esc(fmtClock(t[hoverIdx]))}${fm && fm[hoverIdx] ? ` · marked ${fuelWord(fm[hoverIdx] === 1 ? "petrol" : "cng")}` : ""}` : (zoomed ? `Showing ${fmtElapsed(v0 - t[0])} to ${fmtElapsed(v1 - t[0])} of the trip. ` : "") + "Hover over a chart to see the exact second.";
 }
+
+// ------------------------------------------------------------------ recordings made by a phone app
+let impFiles = [], impBusy = false;
+const FUEL_PICK = [["petrol", "Petrol"], ["cng", "CNG"], ["", "Not sure"]];
+async function fileText(f){      // phone apps write UTF-8; a few tools re-save as UTF-16
+  const b = new Uint8Array(await f.arrayBuffer());
+  return new TextDecoder(b[0] === 0xFF && b[1] === 0xFE ? "utf-16le" : b[0] === 0xFE && b[1] === 0xFF ? "utf-16be" : "utf-8").decode(b);
+}
+function renderImpQueue(){
+  const bifuel = !!(S && S.check && S.check.bifuel);
+  $("impPick").hidden = impFiles.length > 0;
+  $("impQueue").innerHTML = !impFiles.length ? "" : impFiles.map((x, i) => `<div class="impf"><div class="n">${esc(x.file.name)}</div>${bifuel ? `<div class="hint">Fuel during this recording</div>
+      <div class="subnav">${FUEL_PICK.map(([v, l]) => `<button data-i="${i}" data-fuel="${v}" class="${x.fuel === v ? "on" : ""}" aria-pressed="${x.fuel === v}">${l}</button>`).join("")}</div>` : ""}</div>`).join("") +
+    `<div class="impgo"><button class="btn primary" id="impGo" ${impBusy ? "disabled" : ""}>${impBusy ? "Importing…" : impFiles.length > 1 ? `Import ${impFiles.length} files` : "Import"}</button><button class="btn" id="impCancel" ${impBusy ? "disabled" : ""}>Cancel</button></div>`;
+  if (!impFiles.length) return;
+  $("impQueue").querySelectorAll("[data-fuel]").forEach(b => b.onclick = () => { impFiles[+b.dataset.i].fuel = b.dataset.fuel; renderImpQueue(); });
+  $("impCancel").onclick = () => { impFiles = []; renderImpQueue(); };
+  $("impGo").onclick = runImport;
+}
+async function runImport(){
+  impBusy = true; renderImpQueue();
+  let res;
+  try {
+    const files = await Promise.all(impFiles.map(async x => ({name: x.file.name, text: await fileText(x.file), fuel: x.fuel, modified: x.file.lastModified})));
+    res = await (await fetch("/api/trips/import", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({files})})).json();
+  } catch(e){ res = {error: "The files did not reach the dashboard program. Check that it is still running, then try again."}; }
+  impBusy = false; impFiles = []; renderImpQueue(); renderImpResult(res);
+  if (res.trips && res.trips.length){ await loadTrips(false); openTrip(res.trips[res.trips.length - 1].id); }
+}
+function renderImpResult(res){
+  if (!res){ $("impResult").innerHTML = ""; return; }
+  const trips = res.trips || [], files = res.files || [];
+  const head = res.error ? res.error : trips.length ? `Imported ${trips.length} trip${trips.length === 1 ? "" : "s"}` : "Nothing was imported";
+  const joined = trips.filter(t => t.files.length > 1).map(t => `<p>${esc(t.files.join(" and "))} were recorded close together, so they are one trip.</p>`).join("");
+  const again = trips.some(t => t.replaced) ? `<p>A trip from the same recording was already here. It has been replaced, not added twice.</p>` : "";
+  $("impResult").innerHTML = `<div class="card panel"><h3>${esc(head)}<span class="spacer"></span><button class="btn" id="impClose">Close</button></h3>${files.map(f => f.ok ? `<div class="impf">
+      <div class="n">${esc(f.name)}</div><div class="hint">${esc(f.app)} · ${fmtDate(f.started)}, ${fmtTime(f.started)} · ${dur(f.seconds)}${f.every_s ? ` · each sensor read every ${f.every_s} s` : ""}${f.fuel ? ` · marked ${fuelWord(f.fuel)}` : ""}</div>
+      <p><b>In the recording:</b> ${esc(f.found.join(", "))}.</p>
+      ${f.missing.length ? `<p><b>Not in the recording:</b> ${f.missing.map(m => `${esc(m.name)} (${esc(m.lost)})`).join("; ")}.</p>` : ""}
+      ${f.warnings.map(w => `<p>${esc(w)}</p>`).join("")}</div>` : `<div class="impf"><div class="n">${esc(f.name)}</div><p><b>Not imported.</b> ${esc(f.error)}</p></div>`).join("")}
+    ${joined || again ? `<div class="impf">${joined}${again}</div>` : ""}</div>`;
+  $("impClose").onclick = () => renderImpResult(null);
+}
+$("impPick").onclick = () => $("impFile").click();
+$("impFile").onchange = (e) => { impFiles = [...e.target.files].map(f => ({file: f, fuel: ""})); e.target.value = ""; renderImpResult(null); renderImpQueue(); };
 
 // ------------------------------------------------------------------ fill-up calibration
 let fillInput = "";
@@ -1234,6 +1552,8 @@ function render(s){
     if (activeTab === "live"){ renderCyls($("cylsHome"), s); renderLive(s.live, s.derived || [], s.info || {}); }
     if (activeTab === "trip"){ renderTrip(s.trip); renderFill(s.trip && s.trip.fill); }
     if (activeTab === "health"){ renderHealth(s); renderCyls($("cyls"), s); } else { const d = s.dtcs || {}; const n = (d.stored||[]).length + (d.pending||[]).length + (d.permanent||[]).length; $("ctHealth").textContent = n || ""; }
+    if (activeTab === "check") renderCheck(s, live);
+    if (s.check){ $("tabCheckName").textContent = s.check.bifuel ? "CNG check" : "Tune-up check"; $("ctCheck").textContent = checkFlags(s.check) || ""; }
     if (activeTab === "car") renderCar(s);
     if (activeTab === "decode"){ renderDecode(s); renderWatch(s.watch); } else $("ctDecode").textContent = (((s.re && s.re.fields) || []).filter(x => x.primary).length + ((s.re && s.re.groups) || []).length) || "";
     if (activeTab === "hood") renderHood(s);

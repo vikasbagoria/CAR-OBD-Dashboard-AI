@@ -51,7 +51,8 @@ SLOW_EVERY = 5
 FOCUS_REFS = {"RPM", "SPEED", "ENGINE_LOAD", "ABSOLUTE_LOAD", "THROTTLE_POS", "RELATIVE_THROTTLE_POS",
               "ACCELERATOR_POS_D", "THROTTLE_ACTUATOR", "INTAKE_PRESSURE", "TIMING_ADVANCE", "SHORT_FUEL_TRIM_1",
               "O2_B1S1", "COMMANDED_EQUIV_RATIO", "COOLANT_TEMP", "INTAKE_TEMP", "CONTROL_MODULE_VOLTAGE",
-              "CATALYST_TEMP_B1S1", "LONG_FUEL_TRIM_1"}
+              "CATALYST_TEMP_B1S1", "LONG_FUEL_TRIM_1",
+              "O2_B1S2", "O2_S1_WR_CURRENT", "MAF"}       # the engine check-up needs both oxygen sensors; fuel use needs airflow
 NEVER = {"CLEAR_DTC"}
 STRING_M1 = {"STATUS", "STATUS_DRIVE_CYCLE", "FUEL_STATUS", "O2_SENSORS", "O2_SENSORS_ALT",
              "OBD_COMPLIANCE", "FUEL_TYPE", "FREEZE_DTC", "AUX_INPUT_STATUS"}
@@ -150,6 +151,10 @@ class State:
         self.trip.load_last()
         self.bump()
 
+    def tick(self):
+        """Caller holds the lock. Hand the newest readings to the trip computer and the engine check-up."""
+        self.trip.update(self.live, {"mode06": self.mode06, "mode06_t": self.mode06_updated, "dtcs": self.dtcs})
+
     def set_live(self, name, desc, value, unit, mode=1, pid=None, group=None, tag=None):
         now = time.time()
         r = self.live.get(name)
@@ -175,7 +180,7 @@ class State:
                 "status": self.status, "status_cycle": self.status_cycle, "dtcs": self.dtcs,
                 "freeze": self.freeze, "mode06": self.mode06, "mode06_updated": self.mode06_updated,
                 "supported": self.supported, "unknown": self.unknown, "sniff": self.sniff, "modules": self.modules, "re": self.re, "watch": self.watch,
-                "derived": derived(self.live), "trip": self.trip.snapshot(),
+                "derived": derived(self.live), "trip": self.trip.snapshot(), "check": self.trip.check.report(),
             }
             if history:
                 d["history"] = {k: list(v) for k, v in self.history.items()}
@@ -237,6 +242,7 @@ class Trip:
         self.fill = self.load_fill()
         self.fill_t = None
         self.fill_saved = 0
+        self.step_s = 5.0                   # the longest stretch one pass may stand for; longer for a recording read slowly (import_phone)
         self.reset()
 
     # ---- fill-to-fill calibration: real litres pumped vs litres estimated since the last full tank ----
@@ -259,13 +265,20 @@ class Trip:
         g = lambda n: (live.get(n) or {}).get("value")
         rpm, mapk, iat, lam = g("RPM"), g("INTAKE_PRESSURE"), g("INTAKE_TEMP"), g("COMMANDED_EQUIV_RATIO")
         maf = g("MAF")
-        if maf is not None and rpm and rpm > 300:          # measured airflow beats the speed-density estimate
+        if maf and rpm and rpm > 300:                      # measured airflow beats the speed-density estimate (zero with the engine running = no sensor)
             self.method = "airflow sensor (MAF)"
             return maf * (self.ve / 0.85) / (self.afr * (lam or 1.0)) * 3600 / self.gpu
         self.method = "intake pressure estimate"
+        if rpm is not None and (mapk is None or iat is None):
+            rate = g("FUEL_RATE")                          # the engine computer's own figure, in litres of petrol an hour
+            if rate is None:
+                return None
+            self.method = "the engine computer's fuel rate"
+            # Turned into the profile's fuel by the air it stands for: a petrol car gets the figure as it is.
+            return rate * (14.7 * 745.0) / (self.afr * self.gpu) if rpm > 300 else None
         if None in (rpm, mapk, iat) or rpm <= 300:
             return None
-        air = (mapk * 1000) * (self.disp * rpm / 120.0) * self.ve / (287.05 * (iat + 273.15)) * 1000.0  # g/s
+        air =(mapk * 1000) * (self.disp * rpm / 120.0) * self.ve / (287.05 * (iat + 273.15)) * 1000.0  # g/s
         return air / (self.afr * (lam or 1.0)) * 3600 / self.gpu
 
     def fill_update(self, live):
@@ -310,10 +323,14 @@ class Trip:
         self.save_fill()
         return {"ok": True, **rec}
 
-    def reset(self, active=False):
+    def reset(self, active=False, keep_fuel=False):
         self.active = active
         self.ended = None
-        import trips
+        import trips, checkup
+        # The engine check-up covers the same stretch of driving as the trip. A trip started by hand
+        # carries on with the fuel already marked.
+        old = getattr(self, "check", None)
+        self.check = checkup.Checkup(car_profile(), old.mode if old and keep_fuel else None)
         self.series = {k: [] for k in ["t"] + trips.SERIES}
         self.series_next = 0
         self.t_last = None
@@ -329,7 +346,7 @@ class Trip:
         if was_active and len(self.series["t"]) > 10:
             try:
                 import trips
-                trips.save(self.snapshot(), self.series, self.d["started"], self.ended)
+                trips.save(self.snapshot(), self.series, self.d["started"], self.ended, self.check.report())
             except Exception:
                 traceback.print_exc()
         try:
@@ -349,26 +366,38 @@ class Trip:
         except Exception:
             pass
 
-    def update(self, live):
-        self.fill_update(live)
+    def update(self, live, car=None, now=None):
+        """now is only given when an old recording is imported: the moment its readings were taken."""
+        if now is None:
+            self.fill_update(live)
         if self.ended:                      # trip finished: keep the summary frozen
             return
-        now_s = time.time()
+        clock = time.time() if now is None else now
+        self.check.update(live, car, clock)
+        now_s = clock
         if self.active and now_s >= self.series_next:
-            import trips
+            import trips, checkup
             self.series["t"].append(round(now_s, 1))
             for k in trips.SERIES:
-                if k == "LPH":
-                    self.series[k].append(round(self.lph_from(live) or 0.0, 2))
+                if k == "LPH":                             # engine stopped: nothing burned. Not known (the sensors it needs aren't there): a gap in the chart
+                    v, r = self.lph_from(live), (live.get("RPM") or {}).get("value")
+                    self.series[k].append(round(v, 2) if v is not None else 0.0 if r is not None and r <= 300 else None)
+                elif k == "FUEL_MODE":
+                    self.series[k].append(checkup.MODE_CODE[self.check.mode])
                 else:
                     self.series[k].append((live.get(k) or {}).get("value"))
             self.series_next = now_s + 1.0
         g = lambda n: (live.get(n) or {}).get("value")
         rpm, spd, mapk, iat, lam = g("RPM"), g("SPEED"), g("INTAKE_PRESSURE"), g("INTAKE_TEMP"), g("COMMANDED_EQUIV_RATIO")
-        now = time.time()
-        dt = 0 if self.t_last is None else min(now - self.t_last, 5.0)
+        now = clock
+        dt = 0 if self.t_last is None else min(max(now - self.t_last, 0.0), self.step_s)
         self.t_last = now
         d = self.d
+        if rpm is None and spd is not None:                # a phone recording can lose rpm for a while (another page was open in the app): the car still moved
+            d["distance_km"] += spd * dt / 3600.0
+            d["max_speed"] = max(d["max_speed"], spd)
+            if spd >= 1:
+                d["moving_s"] += dt
         if rpm is None:
             return
         if rpm > 300:
@@ -388,6 +417,9 @@ class Trip:
         if lph is not None:
             d["lph"] = round(lph, 2)
             d["fuel_l"] += lph * dt / 3600.0
+            d["fuel_s"] = d.get("fuel_s", 0.0) + dt           # how much of the drive the fuel figure covers
+            if spd is not None:
+                d["fuel_km"] = d.get("fuel_km", 0.0) + spd * dt / 3600.0
             if spd is not None and spd < 1:
                 d["idle_fuel_l"] = d.get("idle_fuel_l", 0.0) + lph * dt / 3600.0
             d["kmpl_now"] = round(spd / lph, 1) if spd and spd > 3 and lph > 0 else None
@@ -417,10 +449,118 @@ class Trip:
         d["price"] = self.price
         d["fuel_name"], d["fuel_unit"] = self.fuel_name, self.fuel_unit
         d["fuel_name"], d["fuel_unit"] = self.fuel_name, self.fuel_unit
-        d["avg_kmpl"] = round(d["distance_km"] / d["fuel_l"], 1) if d["fuel_l"] > 0.02 and d["distance_km"] > 0.2 else None
+        # A phone recording can hold the fuel readings for only part of the drive. Mileage is then worked out
+        # over the distance that part covers, and fuel_part says so; fuel and cost are for that part alone.
+        fs, fkm = d.pop("fuel_s", None), d.pop("fuel_km", 0.0)
+        part = fs is not None and d["fuel_l"] > 0 and d["engine_s"] - fs > max(60.0, 0.05 * d["engine_s"])
+        km = fkm if part else d["distance_km"]
+        d["avg_kmpl"] = round(km / d["fuel_l"], 1) if d["fuel_l"] > 0.02 and km > 0.2 else None
+        d["fuel_part"] = {"s": round(fs), "of_s": round(d["engine_s"]), "km": round(fkm, 2)} if part else None
         d["fuel_l"] = round(d["fuel_l"], 3)
         d["distance_km"] = round(d["distance_km"], 2)
         return d
+
+
+JOIN_GAP_S = 30 * 60      # recordings made closer together than this belong to one drive
+
+
+def import_phone(files, now=None):
+    """Turn recordings made by a phone OBD app into saved trips, for drives the laptop wasn't on.
+    files: [{"name", "text", "fuel", "modified"}]; fuel is what the driver says the car ran on for that whole
+    file ("petrol", "cng" or neither). Every reading goes through the same trip computer and engine check-up
+    as a live drive, on the recording's own clock. Recordings within half an hour of each other become one
+    trip, so a petrol stretch and a CNG stretch recorded one after the other can be compared."""
+    import phone_import, trips, checkup
+    out, recs = [], []
+    for f in files:
+        name = os.path.basename(str(f.get("name") or "recording.csv").replace("\\", "/"))[:120]
+        mod = f.get("modified")
+        try:
+            rec = phone_import.parse(str(f.get("text") or ""), name, float(mod) / 1000.0 if mod else None, now)
+        except phone_import.Unreadable as e:
+            out.append({"name": name, "ok": False, "error": str(e)})
+            continue
+        except Exception as e:
+            traceback.print_exc()
+            out.append({"name": name, "ok": False, "error": f"The file could not be read ({type(e).__name__})."})
+            continue
+        if any(r["start"] == rec["start"] and len(r["events"]) == len(rec["events"]) for r in recs):
+            out.append({"name": name, "ok": False, "error": "The same recording was chosen twice."})
+            continue
+        rec["fuel"] = f.get("fuel") if f.get("fuel") in ("petrol", "cng") else None
+        rec["info"] = dict(phone_import.describe(rec), fuel=rec["fuel"], trips=[])
+        out.append(rec["info"])
+        recs.append(rec)
+    parts = []                                            # a recording is cut where it pauses for long: Torque keeps a whole day in one file
+    for rec in recs:
+        ev, a = rec["events"], 0
+        for i in range(1, len(ev) + 1):
+            if i == len(ev) or ev[i][0] - ev[i - 1][0] > JOIN_GAP_S:
+                parts.append((rec, ev[a:i]))
+                a = i
+    parts.sort(key=lambda p: p[1][0][0])
+    groups = []
+    for rec, ev in parts:
+        if groups and 0 <= ev[0][0] - groups[-1][-1][1][-1][0] <= JOIN_GAP_S:
+            groups[-1].append((rec, ev))
+        else:
+            groups.append([(rec, ev)])
+    saved = []
+    for g in groups:
+        t0, t1 = g[0][1][0][0], g[-1][1][-1][0]
+        if t1 - t0 < phone_import.MIN_SECONDS:
+            continue
+        trip = Trip()
+        trip.reset(active=True)
+        trip.d["started"] = t0
+        trip.check.imported = True
+        trip.check.app = g[0][0]["app"]
+        live = {}
+        for rec, ev in g:
+            trip.check.fresh = max(checkup.FRESH_S, min(12.0, 2.5 * (phone_import.pace(rec) or 1.0)))   # a phone app polls slower than this dashboard
+            trip.step_s = max(5.0, min(30.0, 2.5 * (phone_import.pace(rec) or 1.0)))      # or its rows are further apart than a live pass may be
+            hold = phone_import.hold(rec)                 # a sensor the app stopped logging is not carried on at its last value
+            want = rec["fuel"]
+            trip.check.set_fuel(want, ev[0][0])
+            i, n = 0, len(ev)
+            while i < n:
+                t = ev[i][0]
+                while i < n and ev[i][0] == t:            # everything read at the same moment is one pass
+                    _, name, v = ev[i]
+                    i += 1
+                    if name == "FUEL_MODE":               # this dashboard's own log carries the driver's marks
+                        want = None
+                        trip.check.set_fuel(checkup.CODE_MODE.get(int(v)), t)
+                    else:
+                        live[name] = {"name": name, "value": v, "t": t}
+                for k in [k for k, r in live.items() if t - r["t"] > hold.get(k, 10.0)]:
+                    del live[k]
+                trip.update(live, None, t)
+                if want and trip.check.mode != want:      # the engine was restarted, but the driver marked the whole file
+                    trip.check.set_fuel(want, t)
+                    if trip.series["t"] and trip.series["t"][-1] == round(t, 1):      # so the point just kept for the charts carries the mark too
+                        trip.series["FUEL_MODE"][-1] = checkup.MODE_CODE[want]
+        trip.active, trip.ended = False, t1
+        summary = trip.snapshot()
+        if trip.d["lph"] is None:                         # neither intake pressure and temperature nor the engine's fuel rate in the file: fuel use was never worked out
+            summary["fuel_l"] = summary["cost"] = None
+        summary["imported"] = {"app": g[0][0]["app"], "files": sorted({rec["name"] for rec, _ in g}),
+                               "fuel": sorted({rec["fuel"] for rec, _ in g if rec["fuel"]}), "at": now or time.time()}
+        tid = time.strftime("%Y%m%d-%H%M%S", time.localtime(t0))
+        again = os.path.exists(os.path.join(trips.tdir(), tid + ".json"))
+        trips.save(summary, trip.series, t0, t1, trip.check.report(t1 + 1))
+        if not again and all(rec["dated"] for rec, _ in g):
+            with STATE.lock:                              # a drive since the last full tank counts towards the fill-up calibration
+                f = STATE.trip.fill
+                if f.get("since") and t0 >= f["since"] and STATE.trip.car == trip.car and trip.d["lph"] is not None and not summary["fuel_part"]:
+                    f["est_l"] = f.get("est_l", 0.0) + trip.d["fuel_l"]
+                    f["km"] = f.get("km", 0.0) + trip.d["distance_km"]
+                    STATE.trip.save_fill()
+        for rec in {id(rec): rec for rec, _ in g}.values():
+            rec["info"]["trips"].append(tid)
+        saved.append({"id": tid, "started": t0, "ended": t1, "km": summary["distance_km"], "replaced": again,
+                      "files": summary["imported"]["files"]})
+    return {"ok": bool(saved), "files": out, "trips": saved}
 
 
 class CarOff(RuntimeError):
@@ -510,6 +650,8 @@ class CarReader(threading.Thread):
         """Car is off: stay quiet (no requests to the car, so its computers can sleep) and watch the
         battery voltage. When it rises above WAKE_VOLTS the engine has started: reconnect."""
         self.auto_armed = True
+        with self.s.lock:
+            self.s.trip.check.set_fuel(None)        # a CNG kit starts on petrol again: the fuel mark no longer holds
         while True:
             if self.switch_pending or self.wake_now:
                 self.wake_now = False
@@ -932,11 +1074,22 @@ class CarReader(threading.Thread):
             results[c.name] = (c, self.q(c).value)
         return results
 
+    csv_fuel = 0
+
+    def log_fuel(self, now):
+        """Caller holds the lock. Write the fuel the driver marked (1 petrol, 2 CNG, 0 not marked) when it changes."""
+        import checkup
+        code = checkup.MODE_CODE[self.s.trip.check.mode]
+        if code != self.csv_fuel:
+            self.csv_fuel = code
+            self.csv.writerow([f"{now:.3f}", "FUEL_MODE", code, "fuel"])
+
     def open_csv(self):
         path = os.path.join(LOGDIR, time.strftime("drive-%Y%m%d-%H%M%S.csv"))
         self.csv_f = open(path, "w", newline="", encoding="utf-8")
         self.csv = csv.writer(self.csv_f)
         self.csv.writerow(["timestamp", "pid", "value", "unit"])
+        self.csv_fuel = 0
         with self.s.lock:
             self.s.conn["csv"] = os.path.relpath(path, HERE)
 
@@ -999,6 +1152,7 @@ class CarReader(threading.Thread):
                         self.s.set_live(name, cmd.desc, v, u, 1, cmd.pid)
                         self.csv.writerow([f"{now:.3f}", name, f"{v:.4g}", u])
                 self.publish_lambda()
+                self.log_fuel(now)
                 dt = time.time() - t0
                 self.s.conn["cycle_ms"] = round(dt * 1000)
                 rate_n += got
@@ -1006,7 +1160,7 @@ class CarReader(threading.Thread):
                     self.s.conn["pids_per_sec"] = round(rate_n / (now - rate_t), 1)
                     rate_t, rate_n = now, 0
                 self.s.conn["status"] = "connected"
-                self.s.trip.update(self.s.live)
+                self.s.tick()
                 self.s.bump()
             if now - last_rv > 3:
                 rv = self.at(b"ATRV")
@@ -1191,7 +1345,8 @@ class CarReader(threading.Thread):
                             self.s.set_live(name, cmd.desc, v, u, 1, cmd.pid)
                             self.csv.writerow([f"{now:.3f}", name, f"{v:.4g}", u])
                     refs = {k: rec.get("value") for k, rec in self.s.live.items()}
-                    self.s.trip.update(self.s.live)
+                    self.log_fuel(now)
+                    self.s.tick()
                 for name in self.QUICK:            # average of the readings either side of the block
                     a, b = num(before.get(name, (None, None))[1])[0], num(after.get(name, (None, None))[1])[0]
                     if a is not None and b is not None:
@@ -1479,6 +1634,7 @@ class DemoReader(threading.Thread):
                 s.set_live("ELM_VOLTAGE", "Battery voltage at OBD port (adapter)", 14.2, "V", mode=0)
                 s.conn.update(pids_per_sec=24.0, cycle_ms=410, voltage=14.2)
                 s.add_raw("010C0D04050B0E", ["7E8 10 0E 41 0C 0A FA 0D 00", "7E8 21 04 3B 05 7C 0B 28 0E"], 135)
+                s.tick()
                 s.bump()
             while not self.jobs.empty():
                 self.jobs.get_nowait()
@@ -1553,7 +1709,7 @@ class ReplayReader(CarReader):
         # readings that the recording doesn't repeat often (or at all) start from their last known value
         before = {}
         for ts, name, val, unit in rows:
-            if ts < rows[0][0] + self.skip:
+            if ts < rows[0][0] + self.skip and name != "FUEL_MODE":
                 before[name] = (val, unit)
         for name, (val, unit) in self.seed.items():
             before.setdefault(name, (val, unit))
@@ -1588,6 +1744,11 @@ class ReplayReader(CarReader):
                         return
                     self.handle_jobs()
                     time.sleep(0.02)
+                if name == "FUEL_MODE":
+                    import checkup
+                    with self.s.lock:
+                        self.s.trip.check.set_fuel(checkup.CODE_MODE.get(int(val)))
+                    continue
                 if obd.commands.has_name(name):
                     c = obd.commands[name]
                     desc, mode, pid = c.desc, c.mode, c.pid
@@ -1601,7 +1762,7 @@ class ReplayReader(CarReader):
                         self.s.conn["voltage"] = val
                     n += 1
                     if time.time() - last_bump > 0.25:
-                        self.s.trip.update(self.s.live)
+                        self.s.tick()
                         el = max(time.time() - wall0, 1)
                         self.s.conn.update(status="connected", pids_per_sec=round(n / el, 1),
                                            focus_until=self.focus_until if time.time() < self.focus_until else None)
@@ -1699,9 +1860,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, '{"ok":true}')
         if u.path in ("/api/trip/reset", "/api/trip/start"):
             with STATE.lock:
-                STATE.trip.reset(active=True)
+                STATE.trip.reset(active=True, keep_fuel=True)
             READER.focus_until = time.time() + 60 * 60      # decode hidden data for the whole trip (max 1 h)
             return self.send(200, '{"ok":true}')
+        if u.path == "/api/fuel":                           # the fuel the driver says the car is on: petrol, cng; anything else = not marked
+            with STATE.lock:
+                STATE.trip.check.set_fuel(qs.get("mode", [""])[0])
+                STATE.bump()
+            return self.send(200, '{"ok":true}')
+        if u.path == "/api/advancer":                       # the CKP advancer's own setting in degrees; empty = not known
+            try:
+                deg = float(qs.get("deg", [""])[0])
+                deg = deg if 0 <= deg <= 30 else None
+            except ValueError:
+                deg = None
+            with STATE.lock:
+                p = car_profile()
+                if p.get("id"):
+                    p.setdefault("cng", {})["advancer_deg"] = deg
+                    cars.save(p)
+                STATE.trip.check.set_advancer(deg)
+                STATE.vehicle["profile"] = car_profile()
+                STATE.bump()
+            return self.send(200, json.dumps({"ok": True, "deg": deg}))
         if u.path == "/api/watch":
             READER.jobs.put(("watch", max(20, min(300, int(qs.get("seconds", ["120"])[0])))))
             return self.send(200, '{"ok":true}')
@@ -1734,6 +1915,18 @@ class Handler(BaseHTTPRequestHandler):
                 litres = 0
             with STATE.lock:
                 res = STATE.trip.fill_done(litres)
+            return self.send(200, json.dumps(res))
+        if u.path == "/api/trips/import":                   # recordings from a phone OBD app, as JSON: {"files": [{name, text, fuel, modified}]}
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 < n <= 150 * 1024 * 1024:
+                    return self.send(413, '{"error":"The files are too large to import in one go."}')
+                files = json.loads(self.rfile.read(n).decode("utf-8", "replace")).get("files") or []
+            except Exception:
+                return self.send(400, '{"error":"The upload could not be read."}')
+            res = import_phone(files[:20])
+            with STATE.lock:
+                STATE.bump()
             return self.send(200, json.dumps(res))
         if u.path == "/api/trip/end":
             with STATE.lock:

@@ -17,6 +17,9 @@
   "air_fuel_ratio": 17.2,
   "grams_per_unit": 1000
  },
+ "cng": {
+  "advancer_deg": null
+ },
  "fuel_price": 94.0,
  "currency": "₹",
  "match": {},

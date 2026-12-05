@@ -39,8 +39,9 @@ It was built and tested on two real cars: a **2015 Hyundai Creta 1.6 petrol** an
 | **Live readings** | 25–30 sensors per car with sparklines, low/high, and an **ⓘ** on every value explaining what it is and what's normal |
 | **Cylinder health** | Misfire count for each cylinder, this trip and the last 10 trips |
 | **Health check** | Fault codes (confirmed, developing, permanent), readiness self-tests, the engine's own **lab results** (catalytic converter, O2 sensors, valve timing, heater resistance) |
+| **CNG / tune-up check** | What is pulling performance down: air-fuel mixture (fuel trims), oxygen sensor, throttle body and idle, misfires, spark. On a CNG car you mark the fuel in use and every check is split **petrol against CNG**, so you can tell an engine fault from a gas-kit fault |
 | **Mileage & trip** | Live km/L, trip average, fuel used, **trip cost in ₹**, money spent idling, 0–60 / 0–100 timers, fill-up calibration |
-| **Past trips** | Every trip saved with second-by-second charts (speed, rpm, fuel burn, load, throttle, spark timing), synced crosshair with exact timestamps, highlights |
+| **Past trips** | Every trip saved with second-by-second charts (speed, rpm, fuel burn, load, throttle, spark timing), synced crosshair with exact timestamps, highlights. Drives logged by a **phone OBD app** can be imported and reviewed the same way |
 | **My car** | VIN decode, ECU software and calibration, body-computer build date, every computer that answered on the CAN bus |
 | **Hidden data lab** | Correlates the manufacturer's undocumented data blocks against known values to identify fields and their formulas, plus a **switch finder** that shows which bit flips when you press the brake |
 | **Under the hood** | Every raw number, full module replies, decoding math, the live conversation with the car, a passive CAN monitor |
@@ -119,6 +120,67 @@ set OBD_BT_NAME=MyAdapterName
 
 (In PowerShell that is `$env:OBD_BT_NAME = "MyAdapterName"`.) `OBD_COM_PORT=COM5` picks a serial port outright,
 and `.\start.bat --port COM5` skips the bridge and reads the port directly.
+
+## Recording on a phone, reviewing on the laptop
+
+You don't have to take the laptop along. Log the drive with a phone OBD app, then open **Past trips**
+and press **Choose recording files**. Each recording goes through the same trip computer and engine
+check-up as a live drive and is saved as a trip.
+
+1. Install **Car Scanner ELM OBD2** (Android or iPhone) and connect it to the adapter. An adapter talks
+   to one device at a time, so the phone and the laptop can't both be connected. An iPhone needs a
+   Bluetooth LE ("4.0") or Wi-Fi adapter; the common classic-Bluetooth ELM327 only pairs with Android
+   and laptops.
+2. The app records only what is on its screen. Put these on one dashboard page: Engine RPM, Vehicle
+   speed, Engine coolant temperature, Calculated engine load, Intake manifold absolute pressure, Intake
+   air temperature, Timing advance, Short term fuel trim (bank 1), Long term fuel trim (bank 1),
+   Oxygen sensor 1 voltage (bank 1), Throttle position. Fewer sensors means each is read more often.
+   Some cars have no Oxygen sensor 1 voltage and offer **Oxygen sensor 1 Wide Range Equivalence ratio**
+   instead; add that one.
+   Fuel use is worked out from intake pressure and intake air temperature; without them the engine
+   computer's own **Engine fuel rate** is used if it was recorded.
+3. Check that **Data recording** is switched on, drive with that page open, and tap **Disconnect** at
+   the end. That saves the file. If you turn to another page on the way, the sensors on the page you
+   left stop being logged, and the review has a hole there.
+4. In **Data recording**, share the file as **CSV #1 (vertical)** and get it onto the laptop. Keep the
+   file's name (`2026-12-03 08-15-22.csv`): the date of the trip is read from it.
+
+**Nothing to choose: OBD2 Logger** (iPhone, free and open source). It asks the car which standard
+sensors it has and logs every one of them, so there is no page to set up and nothing drops out when
+you look at another screen. Add the car with the Generic OBD2 profile, leave **Raw hex** off, press
+**Start logging**, and **Stop** at the end. Tap the session in its list to share the CSV; the files
+are also in the Files app under On My iPhone > OBD2 Logger. Two things to know: it needs a Bluetooth
+LE adapter (it can't use a Wi-Fi one), and because it reads every sensor in turn, each one comes
+round only once every few seconds. The trip figures and the check-up work at that pace; the oxygen
+sensor's flip count is left out and the hard-pull figures need a longer drive. Its list of sensors has
+no wide range oxygen sensor, so on a car whose front sensor is of that kind the oxygen sensor check
+stays empty. Some engine computers give intake pressure in steps of 10 kPa and the app writes the
+step count (4 at idle); the importer multiplies such a recording by 10 and says so.
+
+Also read: **Torque Pro** track logs (Android, `trackLog-....csv`), other apps that write one column
+per sensor with a time column, and this dashboard's own `logs/drive-*.csv`. Sensor names are matched
+on key words and mph, °F and psi are converted; only English sensor names are known. To see what a
+file contains without importing it:
+
+```bash
+.venv/bin/python phone_import.py "2026-12-03 08-15-22.csv"       # Windows: .venv\Scripts\python
+```
+
+What a phone recording can't give:
+
+- **Petrol or CNG.** You say which fuel the car was on when you import, one choice per file. For a
+  petrol-against-CNG comparison, record one file on each fuel in the same outing and import both
+  together: recordings made within half an hour of each other become one trip.
+- **Misfire counters and fault codes.** A phone log holds live readings only, so those two checks stay
+  empty on imported trips. The same goes for the car maker's hidden data.
+- **Speed of reading.** A phone app usually reads each sensor less often than this dashboard does, so
+  the oxygen sensor's flip count and the comparison on hard pulls need more driving to fill in.
+
+What the importer has been checked against: for Car Scanner, two real recordings exported from an
+iPhone as CSV #1 (a 55-minute drive and 12 minutes of idling); for OBD2 Logger, a real 94-minute drive
+recorded on an iPhone in a 2023 Renault Triber; for Torque Pro, only files
+written to match its published layout. If a file is refused or a sensor is listed as "not in the
+recording" although you logged it, `phone_import.py FILE` shows the names it found.
 
 ## How it works
 
@@ -219,6 +281,27 @@ makes work fine with standard OBD, and for them only the engine computer is aske
 The car's computer cannot tell which fuel a retrofit kit is feeding, so everything is counted as the
 profile's fuel. Use the fill-up calibration on the Mileage page to correct the estimate.
 
+**The CNG check tab.** A profile with a `fuel` block named CNG, or a `"cng": {}` block, turns the
+"Tune-up check" tab into "CNG check":
+
+- **Mark the fuel.** Tap *Petrol* or *CNG* whenever the gas switch changes. Nothing on the OBD port
+  says which fuel is in use, so this is the only way to keep the two apart. The mark clears when the
+  engine is restarted, because kits start on petrol.
+- **Petrol against CNG.** Fuel correction, idle and spark timing are compared only where both fuels
+  were driven at the same engine speed and load. Fine on petrol but lean on CNG means the kit needs
+  tuning; off on both means the engine side.
+- **Spark timing and a CKP advancer.** The tab shows the timing the engine computer asks for on each
+  fuel, and whether it pulls timing back on CNG (a sign of too much advance). It cannot show the
+  advancer's own degrees: the advancer shifts the crank signal *before* the engine computer, so the
+  computer's figure never includes it. Enter the advancer's switch setting (`cng.advancer_deg`) and
+  the tab adds it to the computer's figure.
+- **Spark plug voltage** is not available over OBD on any car. The tab shows the coil supply voltage
+  and whether misfires come on CNG only, which is how a weak spark shows up.
+
+The limits (fuel correction within 10%, idle wandering under 30 rpm, and so on) are rules of thumb
+for small petrol engines, set at the top of `checkup.py`. The fuel mark is written to the drive log
+as `FUEL_MODE` (1 petrol, 2 CNG, 0 not marked) and each saved trip keeps its check-up.
+
 ## Project layout
 
 | Path | Purpose |
@@ -231,6 +314,8 @@ profile's fuel. Use the fill-up calibration on the Mileage page to correct the e
 | `hyundai.py` | Read-only manufacturer scanner (Hyundai and Suzuki) |
 | `re_learn.py`, `re_offline.py` | Hidden-data correlation decoder |
 | `trips.py` | Trip history, highlights, rebuilding trips from logs |
+| `phone_import.py` | Reads drives logged by a phone OBD app (Car Scanner, Torque Pro, OBD2 Logger) so they can be imported as trips |
+| `checkup.py` | CNG / tune-up check: mixture, oxygen sensor, idle, misfires, spark timing, petrol against CNG |
 | `cars.py`, `cars/` | Car profiles and auto-detection |
 | `dashboard.html` | The whole front end (no build step) |
 | `sample_data/` | Recorded drives used by `--replay` (VIN masked, ECU serial removed) |
